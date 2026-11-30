@@ -29,7 +29,7 @@ async function boot() {
     const cfg = await (await fetch(url('api/config'))).json();
     if (inDiscord) joinInfo = await discordLogin(cfg);
     else if (cfg.devMode) joinInfo = await devLogin();
-    else return showFatal('Open Banana Blackjack from the Activities menu in a Discord voice channel.');
+    else return showFatal('Open Banana Blackjack from the Apps button next to the message box in Discord.');
     connect();
   } catch (e) {
     console.error(e);
@@ -60,7 +60,7 @@ async function discordLogin(cfg) {
   if (!res.ok) throw new Error(body.error || 'login failed');
   await sdk.commands.authenticate({ access_token: body.access_token });
 
-  if (!sdk.guildId) throw new Error('Blackjack only works in a server voice channel, where your bananas live.');
+  if (!sdk.guildId) throw new Error('Blackjack only works in a server channel, where your bananas live.');
   return { token: body.session, instanceId: sdk.instanceId, guildId: sdk.guildId };
 }
 

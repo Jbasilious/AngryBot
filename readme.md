@@ -6,8 +6,8 @@
 
 # Banana Blackjack (Discord Activity)
 
-A multiplayer blackjack table that opens inside a Discord voice channel. Up to 6 players per table, everyone in the
-same activity shares the table, and bets come out of each player's `BANANA_CURRENT` in that server.
+A multiplayer blackjack table that opens inside Discord, from a text or voice channel. Up to 6 players per table,
+everyone in the same activity shares the table, and bets come out of each player's `BANANA_CURRENT` in that server.
 
 The page lives in `activity/` and the game server in `src/main/java/blackjack/`. The server starts inside the bot
 process on port 3001 whenever `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set. `<blackjack` explains how to open it.
@@ -20,7 +20,8 @@ process on port 3001 whenever `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` ar
    `cloudflared tunnel --url http://localhost:3001`
 4. **Activities → URL Mappings**: map `/` to that host (without `https://`).
 5. **Activities → Settings**: enable Activities. Discord then adds an Entry Point command, so the game shows up in
-   the 🚀 Activities menu of any voice channel in servers the bot is in.
+   the App Launcher (the Apps button next to the message box) in servers the bot is in. Launching it in a text
+   channel posts a card with a **Join** button for everyone else.
 6. `docker-compose up --build`. The Dockerfile builds the page with Node and bundles it into the jar.
 
 ## Trying it locally without Discord

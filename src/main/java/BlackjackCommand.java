@@ -63,8 +63,9 @@ public class BlackjackCommand {
         EmbedBuilder eb = new EmbedBuilder();
         eb.setTitle("🃏 Banana Blackjack");
         eb.setColor(new Color(0xF7FF00));
-        eb.setDescription("Join a voice channel, click the 🚀 **Activities** button and pick **AngryBot** to open the table. "
-                + "Everyone in the call plays at the same table (up to 6 seats), betting their own 🍌.");
+        eb.setDescription("Click the **Apps** button next to the message box and launch **AngryBot** to open the table. "
+                + "Everyone else can hit **Join** on the card it posts in the channel. Up to 6 players share the table, "
+                + "each betting their own 🍌.");
         eb.addField("Rules", "Blackjack pays 3:2 · Dealer stands on 17 · Double on any two cards · Split once\n"
                 + "Table limit: " + parse(Config.BLACKJACK_MAX_BET(), 1000) + " 🍌 per hand", false);
         eb.addField("Bananas", "Bets come out of your current bananas (check with `<score`). Winnings go straight back.", false);
