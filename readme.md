@@ -16,13 +16,17 @@ process on port 3001 whenever `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` ar
 1. In the [Developer Portal](https://discord.com/developers/applications), open the bot's application.
 2. **OAuth2**: copy the Client ID and Client Secret into `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` in `docker-compose.yml`.
    Add any redirect URI (e.g. `https://127.0.0.1`); Discord requires one to exist even though activities don't use it.
-3. Give port 3001 a public HTTPS address, for example with a Cloudflare tunnel:
-   `cloudflared tunnel --url http://localhost:3001`
+3. Give port 3001 a fixed public HTTPS address with WebSockets allowed, e.g. a reverse proxy (SWAG, Nginx Proxy
+   Manager) subdomain or a Cloudflare Tunnel hostname. No login (Authelia etc.) in front of it: Discord's proxy calls it.
+   `https://<host>/api/config` should answer with `"devMode":false`.
 4. **Activities → URL Mappings**: map `/` to that host (without `https://`).
 5. **Activities → Settings**: enable Activities. Discord then adds an Entry Point command, so the game shows up in
    the App Launcher (the Apps button next to the message box) in servers the bot is in. Launching it in a text
    channel posts a card with a **Join** button for everyone else.
-6. `docker-compose up --build`. The Dockerfile builds the page with Node and bundles it into the jar.
+6. Build and run the bot as usual. `gradlew shadowJar` (and the Dockerfile) now builds the page too and packs it into
+   the jar; the first build downloads its own copy of Node into `.gradle/nodejs`, so Node doesn't need installing.
+   If the re-invite is needed, add the `applications.commands` scope:
+   `https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&scope=bot+applications.commands`
 
 ## Trying it locally without Discord
 Dev mode runs the game with fake 1000-banana wallets and no login. Build the jar and run:
@@ -32,8 +36,9 @@ gradlew shadowJar
 java -cp build/libs/AngryBot-3.0.0-all.jar blackjack.BlackjackServer
 ```
 
-Then open `http://localhost:3001/?name=Alice` and `http://localhost:3001/?name=Bob` in two tabs. It serves the page
-straight from `activity/`, so edits show up on reload. Never set dev mode on the real bot.
+Then open `http://localhost:3001/?name=Alice` and `http://localhost:3001/?name=Bob` in two tabs. Run from the project
+folder it serves the page straight from `activity/`, so edits show up on reload; run anywhere else it serves the page
+built into the jar. Never set dev mode on the real bot.
 
 ## Rules
 6 decks · dealer stands on all 17s and peeks for blackjack · blackjack pays 3:2 (rounded down) · double on any first

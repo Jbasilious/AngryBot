@@ -332,11 +332,13 @@ public final class BlackjackServer {
     /**
      * Runs the activity on its own with fake wallets (1000 bananas each) and no Discord login, so the
      * game can be tried in a normal browser: http://localhost:3001/?name=Alice (open a second tab as Bob).
-     * Serves the page straight from the activity/ source folder.
+     * Serves the page straight from the activity/ source folder when run from the project, otherwise the
+     * page bundled in the jar.
      */
     public static void main(String[] args) {
         String port = System.getenv().getOrDefault("ACTIVITY_PORT", "3001");
-        String webDir = System.getenv().getOrDefault("ACTIVITY_WEB_DIR", "activity");
+        String webDir = System.getenv("ACTIVITY_WEB_DIR");
+        if (webDir == null && Files.isRegularFile(Path.of("activity", "index.html"))) webDir = "activity";
         start(new Settings(Integer.parseInt(port), "", "", 1000, webDir, true), new MemoryBank(1000), null);
     }
 }

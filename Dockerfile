@@ -1,18 +1,8 @@
-#Build the blackjack activity page
-
-FROM node:20-alpine AS WEB
-WORKDIR /web
-COPY activity/package.json ./
-RUN npm install
-COPY activity/ ./
-RUN npm run build
-
-#Build stage
+#Build stage (the Gradle build also builds the blackjack activity page, downloading its own Node)
 
 FROM gradle:latest AS BUILD
 WORKDIR /usr/app/
 COPY . .
-COPY --from=WEB /web/dist ./src/main/resources/activity-web
 RUN gradle build
 
 # Package stage
