@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Banana Blackjack</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="brand">🍌 Banana Blackjack</div>
+      <div id="status"></div>
+      <div id="wallet"></div>
+    </header>
+
+    <main id="felt">
+      <section id="dealer"></section>
+      <div id="banner"></div>
+      <div id="rules">Blackjack pays 3 to 2 · Dealer stands on 17</div>
+      <section id="seats"></section>
+    </main>
+
+    <footer id="controls"></footer>
+    <aside id="log"></aside>
+    <div id="toast"></div>
+
+    <div id="overlay">
+      <div class="spinner">🍌</div>
+      <p id="overlay-text">Shuffling the deck…</p>
+    </div>
+  </div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

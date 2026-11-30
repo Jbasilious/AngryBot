@@ -23,6 +23,9 @@ dependencies {
     implementation ("com.squareup.retrofit2:retrofit:2.10.0")
     implementation ("com.squareup.retrofit2:converter-scalars:2.1.0")
     implementation ("me.xdrop:fuzzywuzzy:1.4.0")
+    // Blackjack Discord Activity web server (HTTP + WebSocket)
+    implementation("io.javalin:javalin:6.3.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.2")
 }
 
 tasks.withType<JavaCompile> {

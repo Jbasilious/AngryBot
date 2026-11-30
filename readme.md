@@ -3,3 +3,39 @@
 - Rename `Config.java.default` to `Config.java`
 - Run `docker-compose up --build`
 - Ebic
+
+# Banana Blackjack (Discord Activity)
+
+A multiplayer blackjack table that opens inside a Discord voice channel. Up to 6 players per table, everyone in the
+same activity shares the table, and bets come out of each player's `BANANA_CURRENT` in that server.
+
+The page lives in `activity/` and the game server in `src/main/java/blackjack/`. The server starts inside the bot
+process on port 3001 whenever `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set. `<blackjack` explains how to open it.
+
+## Turning it on
+1. In the [Developer Portal](https://discord.com/developers/applications), open the bot's application.
+2. **OAuth2**: copy the Client ID and Client Secret into `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` in `docker-compose.yml`.
+   Add any redirect URI (e.g. `https://127.0.0.1`); Discord requires one to exist even though activities don't use it.
+3. Give port 3001 a public HTTPS address, for example with a Cloudflare tunnel:
+   `cloudflared tunnel --url http://localhost:3001`
+4. **Activities → URL Mappings**: map `/` to that host (without `https://`).
+5. **Activities → Settings**: enable Activities. Discord then adds an Entry Point command, so the game shows up in
+   the 🚀 Activities menu of any voice channel in servers the bot is in.
+6. `docker-compose up --build`. The Dockerfile builds the page with Node and bundles it into the jar.
+
+## Trying it locally without Discord
+Dev mode runs the game with fake 1000-banana wallets and no login. Build the jar and run:
+
+```
+gradlew shadowJar
+java -cp build/libs/AngryBot-3.0.0-all.jar blackjack.BlackjackServer
+```
+
+Then open `http://localhost:3001/?name=Alice` and `http://localhost:3001/?name=Bob` in two tabs. It serves the page
+straight from `activity/`, so edits show up on reload. Never set dev mode on the real bot.
+
+## Rules
+6 decks · dealer stands on all 17s and peeks for blackjack · blackjack pays 3:2 (rounded down) · double on any first
+two cards · split once (split aces get one card each) · 30 seconds per turn, then you auto-stand · table limit
+`BLACKJACK_MAX_BET` (default 1000) per hand. Chips leave your wallet as you place them and winnings land at the end of
+the hand. If the bot shuts down mid-hand, every bet on the table is refunded.

@@ -19,11 +19,28 @@ public class Config {
         return System.getenv("CARD_URL");
     }
 
-        public static String FEED_URL() {
-            return System.getenv("FEED_URL");
-        }
+    public static String FEED_URL() {
+        return System.getenv("FEED_URL");
+    }
 
-        public static String DISCORD_CHANNEL_ID() {
-            return System.getenv(DISCORD_CHANNEL_ID);
-        }
+    public static String DISCORD_CHANNEL_ID() {
+        return System.getenv("DISCORD_CHANNEL_ID");
+    }
+
+    // Blackjack activity: both come from the Developer Portal → your app → OAuth2
+    public static String DISCORD_CLIENT_ID() {
+        return System.getenv("DISCORD_CLIENT_ID");
+    }
+
+    public static String DISCORD_CLIENT_SECRET() {
+        return System.getenv("DISCORD_CLIENT_SECRET");
+    }
+
+    public static String ACTIVITY_PORT() {
+        return System.getenv().getOrDefault("ACTIVITY_PORT", "3001");
+    }
+
+    public static String BLACKJACK_MAX_BET() {
+        return System.getenv().getOrDefault("BLACKJACK_MAX_BET", "1000");
+    }
 }

@@ -1,0 +1,16 @@
+{
+  "name": "angrybot-blackjack-activity",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@discord/embedded-app-sdk": "^1.4.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

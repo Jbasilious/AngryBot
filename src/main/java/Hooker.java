@@ -28,7 +28,11 @@ public class Hooker {
 
             if (!mentionedUsers.isEmpty()) bananaCost = cost * mentionedUsers.size();
             assert authorSet != null;
-            if (bananaCost > authorSet.getInt("BANANA_CURRENT")) return;
+            if (bananaCost > authorSet.getInt("BANANA_CURRENT")) {
+                System.out.println(bananaCost + " "+authorSet.getInt("BANANA_CURRENT"));
+                event.getGuildChannel().sendMessage("You Don't have enough Bananas to do that").queue();
+                return;
+            }
             bananaCost = authorSet.getInt("BANANA_CURRENT") - bananaCost;
             DBTools.updateGUILD_USER(event.getGuild().getId(), event.getAuthor().getId(), null, bananaCost, null, null, null, null, null);
             if (mentionedUsers.isEmpty()) hooker(event, Objects.requireNonNull(event.getMember()));
