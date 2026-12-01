@@ -2,33 +2,91 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Banana Blackjack</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div id="app">
-    <header id="topbar">
-      <div class="brand">🍌 Banana Blackjack</div>
-      <div id="status"></div>
-      <div id="wallet"></div>
-    </header>
+  <svg width="0" height="0" style="position: absolute">
+    <symbol id="banana" viewBox="0 0 12 10">
+      <path d="M9 0h2v2h-2zM8 2h2v2h-2zM7 4h3v1h-3zM6 5h4v1h-4zM5 6h4v1h-4zM3 7h6v1h-6zM1 8h7v1h-7zM0 9h6v1h-6z" />
+    </symbol>
+    <symbol id="sit" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    <symbol id="clear" viewBox="0 0 24 24"><path d="M9 5h12v14H9l-6-7zM13 9l5 6M18 9l-5 6" /></symbol>
+    <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4H4v16h6M14 7l5 5-5 5M19 12H9" /></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h10M17 7h4M3 17h4M11 17h10M15 4v6M9 14v6" /></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" /></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM15 9l6 6M21 9l-6 6" /></symbol>
+    <symbol id="effects" viewBox="0 0 24 24"><path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3" /></symbol>
+    <symbol id="malort" viewBox="0 0 24 24"><path d="M6 4h12l-2 16H8zM7 10h10" /></symbol>
+    <symbol id="joint" viewBox="0 0 24 24"><path d="M3 18l13-6 1.5 3L4 20zM19 10c-1.5-1.5 1.5-2.5 0-4.5M22 11c-1.5-1.5 1.5-2.5 0-4.5" /></symbol>
+    <symbol id="flip" viewBox="0 0 24 24"><path d="M7 21v-8h3V3h4v10h3v8zM10 13v3M14 13v3" /></symbol>
+    <symbol id="hat-cap" viewBox="0 0 24 24"><path d="M4 16a7 7 0 0 1 14 0zM18 16h4" /></symbol>
+    <symbol id="hat-top" viewBox="0 0 24 24"><path d="M8 4h8v12H8zM4 16h16M8 12h8" /></symbol>
+    <symbol id="hat-beanie" viewBox="0 0 24 24"><path d="M6 14a6 6 0 0 1 12 0M5 14h14v4H5zM12 8V5" /></symbol>
+    <symbol id="hat-cowboy" viewBox="0 0 24 24"><path d="M2 15c4 3 16 3 20 0M7 16c0-7 2-9 5-7 3-2 5 0 5 7" /></symbol>
+    <symbol id="hat-propeller" viewBox="0 0 24 24"><path d="M6 18a6 6 0 0 1 12 0zM12 12V7M7 6h10" /></symbol>
+    <symbol id="hat-viking" viewBox="0 0 24 24"><path d="M7 17a5 5 0 0 1 10 0zM7 14C4 13 3 10 3 6M17 14c3-1 4-4 4-8" /></symbol>
+    <symbol id="recenter" viewBox="0 0 24 24"><path d="M12 2v5M12 17v5M2 12h5M17 12h5M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6" /></symbol>
+  </svg>
 
-    <main id="felt">
-      <section id="dealer"></section>
-      <div id="banner"></div>
-      <div id="rules">Blackjack pays 3 to 2 · Dealer stands on 17</div>
-      <section id="seats"></section>
-    </main>
+  <div id="app" class="offline">
+    <canvas id="room"></canvas>
+    <div id="labels"></div>
 
-    <footer id="controls"></footer>
-    <aside id="log"></aside>
-    <div id="toast"></div>
+    <div id="dock">
+      <!-- The tray comes first so that Tab reaches the action that matters now before anything else. -->
+      <footer id="tray" data-mode="none">
+        <div class="set" id="chips">
+          <button class="action primary" data-action="ready">Deal</button>
+          <button class="action icon-only" data-action="clearBet" aria-label="Clear bet"><svg class="icon"><use href="#clear" /></svg></button>
+        </div>
+        <div class="set" id="moves">
+          <button class="action" data-action="hit">Hit</button>
+          <button class="action" data-action="stand">Stand</button>
+          <button class="action" data-action="double">Double</button>
+          <button class="action" data-action="split">Split</button>
+        </div>
+        <i class="timer"></i>
+      </footer>
 
-    <div id="overlay">
-      <div class="spinner">🍌</div>
-      <p id="overlay-text">Shuffling the deck…</p>
+      <section id="me">
+        <div id="hands"></div>
+        <div id="money">
+          <div id="stake" class="number"></div>
+          <div id="balance"><svg class="banana"><use href="#banana" /></svg><span class="number"></span></div>
+        </div>
+      </section>
     </div>
+
+    <nav id="emotes" aria-label="Horse">
+      <button class="corner" data-action="emote" data-emote="malort" aria-label="Shoot Malört" data-tip="Shoot Malört"><svg class="icon"><use href="#malort" /></svg></button>
+      <button class="corner" data-action="emote" data-emote="smoke" aria-label="Smoke a joint" data-tip="Smoke a J"><svg class="icon"><use href="#joint" /></svg></button>
+      <button class="corner" data-action="hats" aria-label="Change hat" data-tip="Change hat" aria-expanded="false" aria-controls="hats"><svg class="icon"><use href="#hat-top" /></svg></button>
+      <button class="corner" data-action="emote" data-emote="flipOff" aria-label="Flip off the dealer" data-tip="Flip off the dealer"><svg class="icon"><use href="#flip" /></svg></button>
+      <button class="corner" data-action="emote" data-emote="banana" aria-label="Throw a banana at the dealer" data-tip="Throw a banana at the dealer · costs 1"><svg class="banana"><use href="#banana" /></svg></button>
+      <div id="hats" role="group" aria-label="Hats" hidden>
+        <button class="corner" data-action="hat" data-hat="0" aria-label="Baseball cap" data-tip="Baseball cap" aria-pressed="false"><svg class="icon"><use href="#hat-cap" /></svg></button>
+        <button class="corner" data-action="hat" data-hat="1" aria-label="Tiny top hat" data-tip="Tiny top hat" aria-pressed="false"><svg class="icon"><use href="#hat-top" /></svg></button>
+        <button class="corner" data-action="hat" data-hat="2" aria-label="Fisherman beanie" data-tip="Fisherman beanie" aria-pressed="false"><svg class="icon"><use href="#hat-beanie" /></svg></button>
+        <button class="corner" data-action="hat" data-hat="3" aria-label="Cowboy hat" data-tip="Cowboy hat" aria-pressed="false"><svg class="icon"><use href="#hat-cowboy" /></svg></button>
+        <button class="corner" data-action="hat" data-hat="4" aria-label="Propeller beanie" data-tip="Propeller beanie" aria-pressed="false"><svg class="icon"><use href="#hat-propeller" /></svg></button>
+        <button class="corner" data-action="hat" data-hat="5" aria-label="Viking helmet" data-tip="Viking helmet" aria-pressed="false"><svg class="icon"><use href="#hat-viking" /></svg></button>
+      </div>
+    </nav>
+
+    <header id="top">
+      <button class="corner" data-action="recenter" aria-label="Recenter view" hidden><svg class="icon"><use href="#recenter" /></svg></button>
+      <button class="corner" data-action="leave" aria-label="Leave seat"><svg class="icon"><use href="#leave" /></svg></button>
+      <button class="corner" data-action="settings" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg class="icon"><use href="#sliders" /></svg></button>
+      <div id="settings" role="group" aria-label="Settings" hidden>
+        <button class="corner" data-action="mute" aria-label="Mute" aria-pressed="false"><svg class="icon"><use href="#sound" /></svg></button>
+        <label class="slider">
+          <svg class="icon"><use href="#effects" /></svg>
+          <input id="effects-level" type="range" min="0" max="1" step="0.1" aria-label="Shake and particles" />
+        </label>
+      </div>
+    </header>
   </div>
   <script type="module" src="./main.js"></script>
 </body>
