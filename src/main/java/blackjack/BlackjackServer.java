@@ -250,6 +250,8 @@ public final class BlackjackServer {
             case "stand" -> t.stand(uid);
             case "double" -> t.doubleDown(uid);
             case "split" -> t.split(uid);
+            case "hat" -> t.wearHat(uid, msg.path("hat").asInt(-1));
+            case "emote" -> t.emote(uid, msg.path("action").asText(""));
             default -> null;
         };
         if (error != null) sendError(ctx, error);

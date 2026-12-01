@@ -25,11 +25,16 @@ import java.util.concurrent.TimeUnit;
  */
 final class Table {
     static final int MAX_SEATS = 6;
-    static final int BET_SECONDS = 15;
-    static final int TURN_SECONDS = 30;
-    static final int ROUND_OVER_SECONDS = 6;
-    static final int DEALER_STEP_MS = 900;
+    static final int BET_SECONDS = 10;
+    static final int TURN_SECONDS = 20;
+    static final int ROUND_OVER_SECONDS = 3;
+    static final int DEALER_STEP_MS = 450;
     private static final int LOG_SIZE = 8;
+    static final int HATS = 6;
+    static final int EMOTE_GAP_MS = 1500;
+    static final int BANANA_GAP_MS = 200;  // bananas can be thrown about as fast as they can be pressed
+    static final Set<String> EMOTES = Set.of("malort", "smoke", "flipOff", "banana");
+    static final int BANANA_THROW_COST = 1;
 
     enum Phase {BETTING, PLAYING, DEALER, ROUND_OVER}
 
@@ -40,6 +45,8 @@ final class Table {
         int pendingBet;
         boolean ready;
         boolean leaving;
+        int hat;
+        long quietUntil;  // epoch millis before which another emote is ignored
         final List<Hand> hands = new ArrayList<>();
 
         Seat(String userId, String name) {
@@ -136,6 +143,7 @@ final class Table {
         bank.ensureAccount(guildId, client.userId());
         Seat seat = new Seat(client.userId(), client.name());
         seat.balance = bank.balance(guildId, client.userId());
+        seat.hat = index;
         seats[index] = seat;
         addLog(seat.name + " sat down.");
         touch();
@@ -165,11 +173,62 @@ final class Table {
         return null;
     }
 
+    // ------------------------------------------------------------------ hats and emotes
+
+    synchronized String wearHat(String userId, int hat) {
+        Seat seat = seatOf(userId);
+        if (seat == null) return "Take a seat first.";
+        if (hat < 0 || hat >= HATS) return "That hat doesn't exist.";
+        if (seat.hat == hat) return null;
+        seat.hat = hat;
+        touch();
+        return null;
+    }
+
+    /**
+     * Shows everyone a seated player's horse doing something for fun. Presses that come too fast are dropped.
+     * A banana thrown at the dealer is a real banana, gone from the thrower's wallet.
+     */
+    synchronized String emote(String userId, String action) {
+        int i = seatIndexOf(userId);
+        if (i < 0) return "Take a seat first.";
+        if (!EMOTES.contains(action)) return "Your horse doesn't know how to do that.";
+        long now = System.currentTimeMillis();
+        Seat seat = seats[i];
+        if (now < seat.quietUntil) return null;
+        boolean throwing = action.equals("banana");
+        if (throwing) {
+            if (!bank.withdraw(guildId, userId, BANANA_THROW_COST)) {
+                seat.balance = bank.balance(guildId, userId);
+                return "You're out of bananas to throw.";
+            }
+            seat.balance -= BANANA_THROW_COST;
+        }
+        seat.quietUntil = now + (throwing ? BANANA_GAP_MS : EMOTE_GAP_MS);
+        lastActivity = now;
+        String json;
+        try {
+            json = JSON.writeValueAsString(Map.of("type", "emote", "seat", i, "action", action));
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        for (Client c : clients) {
+            try {
+                c.send(json);
+            } catch (RuntimeException e) {
+                clients.remove(c);
+            }
+        }
+        if (throwing) broadcast();
+        return null;
+    }
+
     // ------------------------------------------------------------------ betting
 
     synchronized String bet(String userId, int amount) {
         Seat seat = seatOf(userId);
         if (seat == null) return "Take a seat first.";
+        openBetsEarly();
         if (phase != Phase.BETTING) return "Wait for the next hand to bet.";
         if (seat.leaving) return "You're leaving this table.";
         if (amount <= 0) return "Bet at least 1 banana.";
@@ -199,18 +258,26 @@ final class Table {
     synchronized String ready(String userId) {
         Seat seat = seatOf(userId);
         if (seat == null) return "Take a seat first.";
+        openBetsEarly();
         if (phase != Phase.BETTING) return "The hand has already started.";
         if (seat.pendingBet <= 0) return "Place a bet first.";
         seat.ready = true;
         boolean everyoneReady = true;
         for (Seat s : seats) {
-            if (s != null && !s.leaving && !s.ready) everyoneReady = false;
+            if (s != null && !s.leaving && !s.ready && isConnected(s.userId)) everyoneReady = false;
         }
         if (everyoneReady) {
             deal();
         }
         touch();
         return null;
+    }
+
+    /** A bet placed while the results are still showing ends the payout pause and opens the next round. */
+    private void openBetsEarly() {
+        if (phase != Phase.ROUND_OVER) return;
+        cancelTimer();
+        newRound();
     }
 
     private void refundPending(Seat seat) {
@@ -621,6 +688,7 @@ final class Table {
             m.put("bet", s.pendingBet);
             m.put("ready", s.ready);
             m.put("leaving", s.leaving);
+            m.put("hat", s.hat);
             m.put("connected", isConnected(s.userId));
             List<Object> hands = new ArrayList<>();
             for (Hand h : s.hands) hands.add(handJson(h, true));
