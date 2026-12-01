@@ -25,8 +25,10 @@ process on port 3001 whenever `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` ar
    channel posts a card with a **Join** button for everyone else.
 6. Build and run the bot as usual. `gradlew shadowJar` (and the Dockerfile) now builds the page too and packs it into
    the jar; the first build downloads its own copy of Node into `.gradle/nodejs`, so Node doesn't need installing.
-   If the re-invite is needed, add the `applications.commands` scope:
-   `https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&scope=bot+applications.commands`
+   If the bot was invited without the `applications.commands` scope, re-invite it with that scope **and its
+   permissions**. Re-inviting resets the bot's role to the permissions in the link, so a link without
+   `&permissions=...` strips them and breaks the other commands:
+   `https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&permissions=6204282629313&scope=applications.commands%20bot`
 
 ## Trying it locally without Discord
 Dev mode runs the game with fake 1000-banana wallets and no login. Build the jar and run:
