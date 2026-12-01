@@ -31,16 +31,24 @@ process on port 3001 whenever `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` ar
    `https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&permissions=6204282629313&scope=applications.commands%20bot`
 
 ## Trying it locally without Discord
-Dev mode runs the game with fake 1000-banana wallets and no login. Build the jar and run:
+Dev mode runs the game with fake 1000-banana wallets and no login. Only Node needs installing:
 
 ```
-gradlew shadowJar
-java -cp build/libs/AngryBot-3.0.0-all.jar blackjack.BlackjackServer
+cd activity
+npm install
+npm run dev
 ```
 
-Then open `http://localhost:3001/?name=Alice` and `http://localhost:3001/?name=Bob` in two tabs. Run from the project
-folder it serves the page straight from `activity/`, so edits show up on reload; run anywhere else it serves the page
-built into the jar. Never set dev mode on the real bot.
+Then open `http://localhost:5173/dev.html` for several players side by side (pick how many and the frame size at the
+top), or `http://localhost:5173/?name=Alice` for one. The first run downloads its own JDK 17 and Gradle into `.dev/`
+(about 600 MB with the bot's libraries, nothing is installed system-wide); after that it starts in a few seconds.
+
+- Page edits (`activity/`): CSS swaps in place and JS reloads the page. The table and any hand in progress survive.
+- Server edits (`src/main/java/blackjack/`): recompiled and restarted in about 3 seconds, then the pages reload and
+  the players sit back down at a fresh table with fresh wallets. A compile error leaves the previous server running.
+
+The built jar still runs on its own: `java -cp build/libs/AngryBot-3.0.0-all.jar blackjack.BlackjackServer` serves the
+game at `http://localhost:3001/?name=Alice`. Never set dev mode on the real bot.
 
 ## Rules
 6 decks · dealer stands on all 17s and peeks for blackjack · blackjack pays 3:2 (rounded down) · double on any first

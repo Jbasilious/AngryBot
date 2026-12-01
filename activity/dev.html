@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Banana Blackjack: dev table</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 13px system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; }
+    #bar { display: flex; gap: 16px; align-items: center; padding: 6px 10px; background: #1d1d1d; }
+    #bar select, #bar button { font: inherit; }
+    #frames { flex: 1; min-height: 0; overflow: auto; padding: 6px; gap: 6px; }
+    #frames.fit { display: grid; grid-auto-rows: 1fr; }
+    #frames.fixed { display: flex; flex-wrap: wrap; align-content: flex-start; }
+    figure { margin: 0; display: flex; flex-direction: column; min-height: 0; }
+    figcaption { padding: 2px 4px; color: #999; }
+    iframe { display: block; border: 1px solid #333; background: #000; }
+    .fit iframe { flex: 1; width: 100%; min-height: 0; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <strong>🍌 Dev table</strong>
+    <label>Players <select id="players"></select></label>
+    <label>Frame size <select id="size"></select></label>
+    <button id="reload">Reload frames</button>
+  </div>
+  <div id="frames"></div>
+
+  <script>
+    const NAMES = ['Alice', 'Bob', 'Carol', 'Dave', 'Erin', 'Frank'];
+    const SIZES = {
+      fit: 'Fit window',
+      '1280x720': '1280 × 720 desktop',
+      '960x540': '960 × 540 small window',
+      '390x844': '390 × 844 phone',
+      '844x390': '844 × 390 phone landscape',
+    };
+
+    const query = new URLSearchParams(location.search);
+    const players = document.querySelector('#players');
+    const size = document.querySelector('#size');
+    const frames = document.querySelector('#frames');
+
+    NAMES.forEach((name, i) => players.add(new Option(i + 1)));
+    Object.entries(SIZES).forEach(([value, label]) => size.add(new Option(label, value)));
+    players.value = query.get('players') || '2';
+    size.value = query.get('size') in SIZES ? query.get('size') : 'fit';
+
+    function build() {
+      const count = Number(players.value);
+      const fit = size.value === 'fit';
+      const [width, height] = size.value.split('x');
+      history.replaceState(null, '', `?players=${count}&size=${size.value}`);
+
+      frames.className = fit ? 'fit' : 'fixed';
+      frames.style.gridTemplateColumns = `repeat(${count <= 1 ? 1 : count <= 4 ? 2 : 3}, 1fr)`;
+      frames.replaceChildren(...NAMES.slice(0, count).map((name, seat) => {
+        const figure = document.createElement('figure');
+        const caption = document.createElement('figcaption');
+        const frame = document.createElement('iframe');
+        caption.textContent = name;
+        frame.src = `./?name=${name}&seat=${seat}`;
+        if (!fit) {
+          frame.width = width;
+          frame.height = height;
+        }
+        figure.append(caption, frame);
+        return figure;
+      }));
+    }
+
+    players.onchange = size.onchange = document.querySelector('#reload').onclick = build;
+    build();
+  </script>
+</body>
+</html>
