@@ -38,6 +38,7 @@ export function createCamera(canvas) {
   const underPointer = new Vector3();
   const facing = new Euler();
   const seen = new Vector3();
+  let framed = false;
   let moved = false;
   let held = false;
   let steadiness = 1;
@@ -94,8 +95,13 @@ export function createCamera(canvas) {
       .addScaledVector(ACROSS, (leftmost + rightmost) / 2)
       .addScaledVector(UP, lowest - above * back)
       .addScaledVector(BACK, back);
+    // A window with no size yet has no shot. One bad number here would never ease back out of the view, so
+    // the camera waits for a real window and starts from its shot.
+    if (!Number.isFinite(position.lengthSq())) return;
     home.distance = (position.y - TABLE.height) / BACK.y;
     home.target.copy(position).addScaledVector(BACK, -home.distance);
+    if (!framed) copyView(shown, home);
+    framed = true;
   }
 
   // The player takes over from wherever the camera is at that moment.
@@ -209,7 +215,6 @@ export function createCamera(canvas) {
 
   new ResizeObserver(resize).observe(canvas);
   resize();
-  copyView(shown, home);
 
   return {
     camera,

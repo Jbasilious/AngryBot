@@ -338,7 +338,7 @@ export function createSeat(scene, seat, tell) {
         await tip(place, 0, WALK.rise * 2, ease.inOut);
       });
     },
-    // Lost twice running: up out of the chair, which goes over backward, and `fight(horse)` plays out going for
+    // Lost three times running: up out of the chair, which goes over backward, and `fight(horse)` plays out going for
     // the dealer, resolving once the horse is free to come back to its chair. Whatever the table asks of the
     // seat meanwhile, its bets and its cards included, goes on without it.
     attack(fight) {

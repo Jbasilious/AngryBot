@@ -24,7 +24,7 @@ import { ease, tween, wait } from './tween.js';
 const SMALLEST_BANANA = BANANAS.at(-1).value;
 const LOSSES = new Set(['loss', 'bigLoss', 'broke']);
 const RESULT_GESTURES = { bigWin: 'dance', win: 'pump', push: 'shrug' };
-const LOSSES_BEFORE_A_FIGHT = 2;
+const LOSSES_BEFORE_A_FIGHT = 3;
 // A banana thrown at the dealer: how long it would take to reach the face thrown just right (a little hard), how
 // much harder or softer any one throw comes out, how far off the face it is aimed, and how hard it tumbles.
 const THROW = { seconds: 0.4, hardness: 0.2, aimOff: 0.12, spin: 16 };

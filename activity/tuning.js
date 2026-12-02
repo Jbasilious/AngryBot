@@ -19,7 +19,8 @@ export const CAMERA = {
   eyeLevel: 1.75,           // metres: the camera comes no lower than a seated horse's eyes
   nearest: 2.2,             // metres from the point it circles
   farthest: 15,             // or the camera's own shot, if that stands further back
-  wallGap: 0.3,             // how close it comes to a wall  targetGap: 1.2,           // how close to a wall the point it circles may be slid
+  wallGap: 0.3,             // how close it comes to a wall
+  targetGap: 1.2,           // how close to a wall the point it circles may be slid
   // The horses round the table, as the camera keeps over them: as high as their ears and hats, as far out
   // from the middle of the table as their chairs, coming down to eye level over this much further.
   crowd: { top: 2.95, radius: 3.6, fade: 0.8 },
@@ -92,7 +93,7 @@ export const TANTRUM = {
   pintGrabbers: 2,          // the furthest snatch up their pints at the second, which saves them from the third
 };
 
-// A horse that has lost twice running going for the dealer. Speeds in metres a second.
+// A horse that has lost three times running going for the dealer. Speeds in metres a second.
 export const BRAWL = {
   rise: 0.45,               // up out of the chair, which goes over backward behind it
   heaveTilt: 0.5,           // radians the table has tipped on its far side by the time it leaves the hooves
