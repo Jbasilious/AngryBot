@@ -11,7 +11,7 @@ import { painted } from './sculpt.js';
 
 const LENGTH = 0.21;
 const SIZE = 2.4;
-const PUFFS = 480;
+const PUFFS = 900;
 const DRAG = 1.6;
 const RISE = 0.09;
 

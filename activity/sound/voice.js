@@ -22,6 +22,13 @@ export function sniff(out, t, strength = 1) {
   return snort(out, t, 0.6 * strength, 0.08);
 }
 
+// A bump going up the nose: one long hard breath in, its pitch climbing as the nostril narrows.
+export function bumpSnort(out, t) {
+  noise(out, t, { freq: 900, to: 3200, q: 1.6, peak: 0.9, attack: 0.06, decay: 0.42 });
+  snort(out, t, 0.5, 0.4);
+  return 0.5;
+}
+
 export function gasp(out, t) {
   noise(out, t, { freq: 1500, to: 2600, q: 1.2, peak: 0.7, attack: 0.05, decay: 0.22 });
   voiced(out, t + 0.02, { from: 420, peak: 380, to: 360, seconds: 0.2, loud: 0.25, quiver: 0 });

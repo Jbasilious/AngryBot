@@ -29,7 +29,11 @@ export function createStage(canvas) {
   let pixelRatio = sharpest;
   renderer.setPixelRatio(pixelRatio);
   const resize = () => renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-  new ResizeObserver(resize).observe(canvas);
+  // Resizing wipes the canvas after this frame was drawn, so it is drawn again or the window blinks black.
+  new ResizeObserver(() => {
+    resize();
+    renderer.render(scene, view.camera);
+  }).observe(canvas);
   resize();
 
   // Discord shares the GPU with us: when frames run slow for a while, render fewer pixels, and when they
@@ -62,8 +66,8 @@ export function createStage(canvas) {
 
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05);
+    easeLoad(dt); // before the frame is drawn: a change of resolution wipes the canvas
     playFrame(dt);
-    easeLoad(dt);
   });
 
   return {
@@ -79,12 +83,16 @@ export function createStage(canvas) {
       }
     },
     punch: view.punch,
+    // `handle(x, y)` is offered every tap on the room first, and returns whether it was for it.
+    onTap: view.onTap,
     // Whose end of the table an upright window frames: a seat number, or null for the dealer and the middle.
     focusOn: view.focusOn,
     // How many pixels at the bottom of the window the buttons cover, kept clear of everything that matters.
     reserveBottom: view.reserveBottom,
     // Where a point in the room is on screen, in CSS pixels, and whether it is in the picture at all.
     toScreen: view.toScreen,
+    // Where the camera is.
+    eye: view.camera.position,
     // Eases back to the shot the camera frames by itself.
     resetView: view.resetView,
     // Whether the player has moved the camera away from that shot.

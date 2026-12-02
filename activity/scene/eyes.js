@@ -74,11 +74,11 @@ export function buildEyes(head, look, at, hide) {
   }
   head.add(new Mesh(mergeGeometries(balls), material));
   const glow = new Mesh(mergeGeometries(glows), new MeshBasicMaterial({
-    color: '#ff1408', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false,
+    color: '#ff1408', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false,
   }));
   glow.visible = false;
   const haze = new Mesh(mergeGeometries(hazes), new MeshBasicMaterial({
-    color: '#ff2010', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false,
+    color: '#ff2010', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false,
   }));
   haze.visible = false;
   head.add(glow, haze);

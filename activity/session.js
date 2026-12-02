@@ -48,7 +48,8 @@ export function canSend(intent) {
     case 'split': return Boolean(hand) && seat.hands.length === 1 && hand.canSplit && seat.balance >= hand.bet;
     case 'leave': return !seat.leaving;
     case 'emote': return intent.action !== 'banana' || seat.balance >= 1;
-    case 'hat': return true;
+    case 'hat':
+    case 'pickUp': return true;
   }
 }
 

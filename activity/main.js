@@ -6,12 +6,14 @@ import { close, connect, send } from './connection.js';
 import { buildChips, renderControls, rollBalance, shakeBalance, showMyHand, tick } from './hud.js';
 import { forgetEarlyPress, listenForInput, sendEarlyPress } from './input.js';
 import { pinLabels, setUpLabels } from './labels.js';
+import { setUpPicking } from './picking.js';
 import { createGame } from './scene/game.js';
 import { cue } from './scene/cues.js';
 import { mySeat, mySeatIndex, session } from './session.js';
 import { toggleHats } from './hatMenu.js';
 import { setUpSettings, toggleMute, toggleSettings } from './settingsMenu.js';
 import './sound.js';
+import { showTrip } from './trip.js';
 import { $ } from './view.js';
 
 const params = new URLSearchParams(location.search);
@@ -34,8 +36,9 @@ new ResizeObserver(() => {
   game.reserveBottom(dock.offsetParent ? innerHeight - dock.getBoundingClientRect().top : 0);
 }).observe($('#dock'));
 
-game.everyFrame.push(rollBalance, showRecenter);
+game.everyFrame.push(rollBalance, showRecenter, (time) => showTrip(game.numbness(mySeatIndex()), time));
 setUpLabels(game, $('#room'));
+setUpPicking(game, $('#room'));
 buildChips();
 setUpSettings();
 listenForInput({ settings: toggleSettings, mute: toggleMute, hats: toggleHats, recenter: () => game.resetView() });
@@ -57,7 +60,10 @@ function handle(msg) {
       sitWhereAsked();
       break;
     case 'emote':
-      game.emote(msg.seat, msg.action);
+      game.emote(msg.seat, msg.action, msg.banana);
+      break;
+    case 'pickedUp':
+      game.pickUp(msg.seat, msg.banana);
       break;
     case 'error':
       console.warn(msg.message);

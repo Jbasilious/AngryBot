@@ -4,7 +4,8 @@
 import { GESTURE_SECONDS } from './tuning.js';
 import { settings } from './settings.js';
 import { onCue } from './scene/cues.js';
-import { FLIP_HEAVE, TANTRUM_SLAMS } from './scene/gestures.js';
+import { FLIP_HEAVE, OUTBURSTS, TANTRUM_SLAMS } from './scene/gestures.js';
+import { SNORT_AT } from './scene/gestures/ketamine.js';
 import * as brawl from './sound/brawl.js';
 import * as foley from './sound/foley.js';
 import * as music from './sound/music.js';
@@ -46,6 +47,7 @@ const MIX = {
   yawn: { level: 0.25, most: 2 },
   snort: { level: 0.45, most: 4 },
   sniff: { level: 0.2, most: 4 },
+  bumpSnort: { level: 0.45, most: 3 },
   gasp: { level: 0.3, most: 3 },
   whinny: { level: 0.5, most: 2 },
   ha: { level: 0.6, most: 8 },
@@ -83,7 +85,7 @@ const MIX = {
 const SOUNDS = { ...brawl, ...foley, ...music, ...scatter, ...voice };
 
 // What each gesture sounds like: [when, from 0 to 1 through the gesture, sound, its detail].
-// The table being hit in a tantrum is the `slam` cue's, and `deal` and `flip` are the cards' own cues.
+// The table being hit in a fury is the `slam` cue's, and `deal` and `flip` are the cards' own cues.
 const GESTURE_SOUNDS = {
   tap: [[0.35, 'knock', 0.8], [0.75, 'knock', 0.9]],
   knock: [[0.5, 'knock', 1.1]],
@@ -121,7 +123,14 @@ const GESTURE_SOUNDS = {
   hatShake: [[0.78, 'pat', 0.5]],
   swatFly: [[0.55, 'slap']],
   countBananas: [0.29, 0.38, 0.47, 0.56, 0.65].map((k) => [k, 'pat', 0.45]),
+  bump: [[SNORT_AT - 0.1, 'bumpSnort'], [0.5, 'gasp'], [0.66, 'snort', 0.8], [0.76, 'snort', 0.4]],
   nodOff: [[0.63, 'snort', 1], [0.63, 'chairCreak', 1]],
+  hoofSlam: [[0.05, 'snort', 1], [OUTBURSTS.hoofSlam[0].at + 0.02, 'bellow'], [0.8, 'huff']],
+  headSlam: [
+    [0.03, 'groan'], [0.2, 'scream'],
+    ...OUTBURSTS.headSlam.map(({ at, strength }) => [at, 'headDown', strength]),
+    [0.74, 'whimper'], [0.93, 'huff'],
+  ],
   tantrum: tantrum(TANTRUM_SLAMS),
   cower: cower(TANTRUM_SLAMS),
   flipTable: flipTable(FLIP_HEAVE),
