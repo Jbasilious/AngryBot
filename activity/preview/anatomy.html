@@ -1,0 +1,144 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Anatomy preview</title>
+<style>html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }</style>
+<script type="module">
+  // Dev only. One horse in its chair under the game's lamp, seen four ways at once: front, side, a close look
+  // at the head, and from above. In the console: show(seat) or show('dealer'), pose(gesture, seconds, mood),
+  // stand(true), walk(seconds), look(index, x, y, z, targetX, targetY, targetZ) to move one of the four cameras.
+  import * as THREE from 'three';
+  import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+  import { createChair } from '../scene/chair.js';
+  import { createDealerHorse, createPlayerHorse } from '../scene/horse.js';
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.setScissorTest(true);
+  document.body.append(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#1a1714');
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.22;
+
+  const lamp = new THREE.SpotLight('#ffd9ab', 210, 0, 0.66, 0.8);
+  lamp.position.set(0, 7.2, 3.15);
+  lamp.target.position.set(0, 1.1, 2.95);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(2048, 2048);
+  lamp.shadow.bias = -0.0003;
+  lamp.shadow.normalBias = 0.025;
+  lamp.shadow.radius = 5;
+  const rim = new THREE.DirectionalLight('#9db4d8', 0.5);
+  rim.position.set(-3, 4, -5);
+  scene.add(lamp, lamp.target, rim, new THREE.HemisphereLight('#93a4c2', '#3a2a1c', 0.55));
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#4a3a2c', roughness: 0.8 }));
+  floor.rotation.x = -Math.PI / 2;
+  const table = new THREE.Mesh(new THREE.BoxGeometry(3, 0.1, 1.6), new THREE.MeshStandardMaterial({ color: '#1b4a36', roughness: 0.9 }));
+  table.position.set(0, 1.05, 1.85);
+  floor.receiveShadow = table.receiveShadow = true;
+  const chair = createChair();
+  scene.add(floor, table, chair);
+
+  const cameras = [
+    [0.6, 2.3, 5.6, 0, 1.45, 0.4],
+    [4.6, 1.7, 0.6, 0, 1.25, 0.4],
+    [1.1, 2.55, 1.9, 0, 2.15, 0.8],
+    [0, 7.5, 1.9, 0, 1, 0.45],
+  ].map((at) => {
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    aim(camera, at);
+    return camera;
+  });
+
+  function aim(camera, [x, y, z, tx, ty, tz]) {
+    camera.position.set(x, y, z);
+    camera.lookAt(tx, ty, tz);
+  }
+
+  let horse = null;
+  window.show = (seat) => {
+    if (horse) scene.remove(horse.root);
+    horse = seat === 'dealer' ? createDealerHorse() : createPlayerHorse(seat);
+    window.horse = horse;
+    scene.add(horse.root);
+    window.pose(null, 0);
+  };
+  // All seven side by side, the dealer last, each in a chair: for comparing coats and hats.
+  window.lineup = (spacing = 1.15) => {
+    if (horse) scene.remove(horse.root);
+    const horses = [0, 1, 2, 3, 4, 5, 'dealer'].map((seat, i) => {
+      const one = seat === 'dealer' ? createDealerHorse() : createPlayerHorse(seat);
+      const seatChair = createChair();
+      one.root.position.x = seatChair.position.x = (i - 3) * spacing;
+      one.update(5, 3);
+      scene.add(one.root, seatChair);
+      return one;
+    });
+    table.scale.x = 3;
+    window.horses = horses;
+    draw();
+  };
+  window.pose = (gesture, seconds, mood = 'idle') => {
+    horse.setMood(mood);
+    horse.update(5, 3);
+    if (gesture) horse.act(gesture);
+    horse.update(5, seconds);
+    draw();
+  };
+  window.stand = (up) => {
+    chair.visible = !up;
+    horse.stand(up);
+    horse.settle();
+    horse.update(5, 0.001);
+    draw();
+  };
+  window.walk = (seconds) => {
+    horse.walk(true);
+    horse.settle();
+    for (let t = 0; t < seconds; t += 1 / 60) horse.update(5 + t, 1 / 60);
+    draw();
+  };
+  window.look = (index, ...at) => {
+    aim(cameras[index], at);
+    draw();
+  };
+  window.triangles = () => {
+    let count = 0;
+    let calls = 0;
+    horse.root.traverse((part) => {
+      if (!part.isMesh) return;
+      calls++;
+      count += (part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position.count) / 3;
+    });
+    return { triangles: count, drawCalls: calls };
+  };
+  Object.assign(window, { THREE, scene, lamp, chair });
+
+  // Draws all four views, or only camera `solo` across the whole page.
+  function draw(solo = window.solo) {
+    const width = innerWidth;
+    const height = innerHeight;
+    renderer.setSize(width, height, false);
+    renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
+    const shown = solo === undefined ? cameras : [cameras[solo]];
+    const size = solo === undefined ? [Math.floor(width / 2), Math.floor(height / 2)] : [width, height];
+    shown.forEach((camera, i) => {
+      const x = (i % 2) * size[0];
+      const y = (i < 2 && shown.length > 1 ? 1 : 0) * size[1];
+      renderer.setViewport(x, y, size[0], size[1]);
+      renderer.setScissor(x, y, size[0], size[1]);
+      camera.aspect = size[0] / size[1];
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+    });
+  }
+  window.draw = draw;
+
+  const seat = new URLSearchParams(location.search).get('seat') ?? '0';
+  window.show(seat === 'dealer' ? seat : Number(seat));
+</script>

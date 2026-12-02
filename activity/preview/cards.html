@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Cards preview</title>
+  <style>
+    body { margin: 0; background: #111; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+  import { createDeck } from '../scene/cards.js';
+  import { CARD } from '../scene/layout.js';
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  document.body.append(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0d0a08);
+  const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 50);
+  const angle = THREE.MathUtils.degToRad(25);
+  camera.position.set(0, Math.cos(angle) * 5, 0.4 + Math.sin(angle) * 5);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0, 0.4);
+  controls.update();
+
+  const felt = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 8),
+    new THREE.MeshStandardMaterial({ color: 0x1e5a36, roughness: 0.95 }),
+  );
+  felt.rotation.x = -Math.PI / 2;
+  felt.receiveShadow = true;
+  scene.add(felt);
+
+  scene.add(new THREE.HemisphereLight(0xffe8c8, 0x20180f, 0.5));
+  const lamp = new THREE.SpotLight(0xffd6a0, 70, 20, 0.7, 0.5, 2);
+  lamp.position.set(0.6, 5, 1.2);
+  lamp.target.position.set(0, 0, 0.4);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(2048, 2048);
+  lamp.shadow.bias = -0.0002;
+  scene.add(lamp, lamp.target);
+
+  const deck = createDeck(renderer);
+  const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const suits = ['S', 'H', 'D', 'C'];
+  const lift = CARD.thickness / 2;
+
+  suits.forEach((suit, row) => ranks.forEach((rank, column) => {
+    const card = deck.card({ rank, suit });
+    card.position.set((column - 6) * (CARD.width + 0.03), lift, (row - 2) * (CARD.height + 0.04));
+    scene.add(card);
+  }));
+
+  const faceDown = deck.card({ rank: 'A', suit: 'S' });
+  faceDown.rotation.z = Math.PI;
+  faceDown.position.set(-0.6, lift, 1.6);
+  const hole = deck.card(null);
+  hole.position.set(-0.3, lift, 1.6);
+  const revealed = deck.card(null);
+  deck.reveal(revealed, { rank: 'K', suit: 'H' });
+  revealed.position.set(0, lift, 1.6);
+  const tilted = deck.card({ rank: 'Q', suit: 'D' });
+  tilted.position.set(0.32, 0.06, 1.6);
+  tilted.rotation.z = -0.4;
+  const tiltedBack = deck.card({ rank: 'J', suit: 'C' });
+  tiltedBack.position.set(0.66, 0.06, 1.6);
+  tiltedBack.rotation.set(0, 0.3, Math.PI + 0.4);
+  scene.add(faceDown, hole, revealed, tilted, tiltedBack);
+
+  // Drawn on demand rather than every frame, so a background tab still shows the current picture.
+  function render() {
+    renderer.render(scene, camera);
+  }
+
+  Object.assign(window, { THREE, renderer, scene, camera, controls, deck, render });
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    render();
+  });
+  controls.addEventListener('change', render);
+  render();
+</script>
+</body>
+</html>

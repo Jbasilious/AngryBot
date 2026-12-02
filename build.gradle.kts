@@ -52,6 +52,16 @@ tasks.processResources {
     from("activity/dist") { into("activity-web") }
 }
 
+// `npm run dev` in activity/ compiles and runs the blackjack server itself and reads its jars from here.
+tasks.register("blackjackDevClasspath") {
+    val listing = layout.buildDirectory.file("blackjack-dev/classpath.txt")
+    inputs.files(configurations.runtimeClasspath)
+    outputs.file(listing)
+    doLast {
+        listing.get().asFile.writeText(configurations.runtimeClasspath.get().joinToString("\n"))
+    }
+}
+
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
     options.isIncremental = true

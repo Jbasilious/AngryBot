@@ -1,0 +1,167 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Camera preview</title>
+<link rel="stylesheet" href="../style.css" />
+<style>
+  #tray { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; background: rgb(255 0 120 / 0.25); }
+  #tray .group { display: flex; gap: 8px; }
+  .dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; }
+  .dot.at-total { background: #4cf; }
+  .dot.at-bet { background: #fc4; }
+  .dot.at-plate { background: #f6f; }
+  .dot.at-dealer { background: #6f6; }
+</style>
+<div id="app" class="seated">
+  <canvas id="room"></canvas>
+  <div id="labels"></div>
+  <footer id="tray">
+    <div class="group">
+      <button class="action primary">Deal</button>
+      <button class="action">Hit</button>
+      <button class="action">Stand</button>
+      <button class="action">Double</button>
+      <button class="action">Split</button>
+    </div>
+    <div class="group">
+      <button class="action icon-only"></button>
+      <button class="chip number"><span class="face">1</span>1</button>
+      <button class="chip number"><span class="face">5</span>5</button>
+      <button class="chip number"><span class="face">25</span>25</button>
+      <button class="chip number"><span class="face">100</span>100</button>
+      <button class="chip number"><span class="face">500</span>500</button>
+    </div>
+  </footer>
+</div>
+<script>
+  // A background tab gets no resize notices, so resized() hands them out by hand after the window changes size.
+  const watchers = [];
+  const NativeResizeObserver = ResizeObserver;
+  window.ResizeObserver = class extends NativeResizeObserver {
+    constructor(callback) {
+      super(callback);
+      watchers.push(callback);
+    }
+  };
+  window.resized = () => watchers.forEach((callback) => callback([]));
+</script>
+<script type="module">
+  // Dev only: the room with long hands dealt at every seat, and a dot where the HUD pins each label.
+  // ?seat=2 frames seat 2 in narrow windows; ?seat= with nothing frames the middle; ?compact hides the
+  // buttons as Discord's picture-in-picture does. In the console:
+  // stage.focusOn(4), stage.punch(0.12), await stage.advance(1), await drag(400, 300, 700, 300), where(),
+  // stage.resetView().
+  import { Group, Vector3 } from 'three';
+  import { createDeck } from '../scene/cards.js';
+  import { createChair } from '../scene/chair.js';
+  import { createDealerHorse } from '../scene/horse.js';
+  import { CARD, DEALER, REACH, SEATS, TABLE, handPoint, seatAngle, seatPoint } from '../scene/layout.js';
+  import { createRoom } from '../scene/room.js';
+  import { createSeat } from '../scene/seat.js';
+  import { createStage } from '../scene/stage.js';
+  import { createTable } from '../scene/table.js';
+
+  const stage = createStage(document.querySelector('#room'));
+  const room = createRoom(stage.renderer);
+  const deck = createDeck(stage.renderer);
+  stage.scene.add(room.group, createTable(stage.renderer));
+
+  const dealer = createDealerHorse();
+  const dealerChair = createChair();
+  dealer.root.position.copy(DEALER.chair);
+  dealerChair.position.copy(DEALER.chair);
+  stage.scene.add(dealer.root, dealerChair);
+
+  const seats = Array.from({ length: SEATS }, (_, seat) => createSeat(stage.scene, seat));
+  for (const seat of seats) seat.sit(true);
+  stage.everyFrame.push((time, dt) => {
+    room.update(time);
+    dealer.update(time, dt);
+    for (const seat of seats) seat.update(time, dt);
+  });
+
+  const faces = ['A', 'K', '7', '5', '9'].map((rank, i) => ({ rank, suit: 'SHDC'[i % 4] }));
+  function lay(position, turn, face) {
+    const holder = new Group();
+    holder.add(deck.card(face));
+    holder.position.copy(position);
+    holder.rotation.y = turn;
+    stage.scene.add(holder);
+  }
+
+  const anchors = [];
+  const hands = (seat) => (seat === 1 ? 2 : 1);
+  for (let seat = 0; seat < SEATS; seat++) {
+    const count = seat === 4 ? 5 : 3;
+    for (let hand = 0; hand < hands(seat); hand++) {
+      for (let card = 0; card < count; card++) lay(handPoint(seat, hand, hands(seat), card).setY(TABLE.height + 0.004 * (card + 1)), seatAngle(seat), faces[card]);
+      anchors.push(['total', handPoint(seat, hand, hands(seat), (count - 1) / 2, CARD.width / 2 + 0.11)]);
+    }
+    anchors.push(['bet', seatPoint(seat, REACH.bet, TABLE.height, 0.3)], ['plate', seatPoint(seat, REACH.chair + 0.5, 1.3)]);
+  }
+  faces.forEach((face, i) => lay(DEALER.cards.clone().add(new Vector3((i - 2) * DEALER.cardStep, 0.004 * (i + 1), 0)), 0, face));
+  const besideDealer = DEALER.cards.clone();
+  besideDealer.x += (faces.length * DEALER.cardStep + CARD.width) / 2 + 0.12;
+  anchors.push(['dealer', besideDealer]);
+
+  const dots = anchors.map(([kind]) => {
+    const dot = document.createElement('div');
+    dot.className = `dot at-${kind}`;
+    document.querySelector('#labels').append(dot);
+    return dot;
+  });
+  stage.everyFrame.push(() => anchors.forEach(([, point], i) => {
+    const { x, y, visible } = stage.toScreen(point);
+    dots[i].hidden = !visible;
+    dots[i].style.transform = `translate(${x}px, ${y}px)`;
+  }));
+
+  const params = new URLSearchParams(location.search);
+  document.querySelector('#app').classList.toggle('compact', params.has('compact'));
+
+  // As main.js should: tell the stage how much of the bottom the buttons cover.
+  const tray = document.querySelector('#tray');
+  new ResizeObserver(() => stage.reserveBottom(tray.offsetHeight ? innerHeight - tray.getBoundingClientRect().top : 0)).observe(tray);
+  if (params.has('seat')) stage.focusOn(params.get('seat') === '' ? null : Number(params.get('seat')));
+
+  // Every anchor's screen position, and which ones are off screen or under the tray.
+  function check() {
+    const tray = document.querySelector('#tray');
+    const bottom = tray.offsetHeight ? tray.getBoundingClientRect().top : innerHeight;
+    return anchors.map(([kind, point]) => {
+      const { x, y } = stage.toScreen(point);
+      return { kind, x: Math.round(x), y: Math.round(y), out: x < 0 || x > innerWidth || y < 0 || y > bottom };
+    }).filter((spot) => spot.out);
+  }
+  // How wide a card in the middle of the table is on screen, in pixels.
+  function cardWidth() {
+    const left = stage.toScreen(new Vector3(-CARD.width / 2, TABLE.height, 0.3));
+    const right = stage.toScreen(new Vector3(CARD.width / 2, TABLE.height, 0.3));
+    return Math.round(right.x - left.x);
+  }
+  async function report(seconds = 1) {
+    resized();
+    await stage.advance(seconds);
+    return JSON.stringify({ size: `${innerWidth}x${innerHeight}`, card: cardWidth(), out: check().map(({ kind, x, y }) => `${kind}@${x},${y}`) });
+  }
+  // A drag across the canvas from (x0, y0) to (x1, y1), as a background tab can be given one: real time
+  // passes between the moves, so a release still moving glides on. `extra` sets the button or Shift.
+  const canvas = document.querySelector('#room');
+  canvas.setPointerCapture = () => {};
+  const fire = (type, x, y, extra = {}) => canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1, isPrimary: true, button: 0, ...extra }));
+  async function drag(x0, y0, x1, y1, extra = {}, steps = 20) {
+    fire('pointerdown', x0, y0, extra);
+    for (let i = 1; i <= steps; i++) {
+      await new Promise((done) => setTimeout(done, 16));
+      fire('pointermove', x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, extra);
+      await stage.advance(1 / 60);
+    }
+    fire('pointerup', x1, y1, extra);
+  }
+  // Where the camera is and which way it faces, as last drawn.
+  let camera = null;
+  const render = stage.renderer.render.bind(stage.renderer);
+  stage.renderer.render = (scene, drawnWith) => render(scene, (camera = drawnWith));
+  const where = () => ({ moved: stage.viewMoved, at: camera.position.toArray().map((v) => +v.toFixed(2)), facing: camera.getWorldDirection(new Vector3()).toArray().map((v) => +v.toFixed(2)) });
+  Object.assign(window, { seats, stage, check, cardWidth, report, fire, drag, where, camera: () => camera, Vector3 });
+</script>
