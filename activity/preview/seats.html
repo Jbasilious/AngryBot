@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Seats preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; }
+</style>
+<canvas id="room"></canvas>
+<script type="module">
+  // Dev only: the real room and table with a horse in every seat, so what the horses do can be watched
+  // without playing hands. In the console: seats[2].tantrum(), seats[1].faint(), seats[4].leap(),
+  // seats[0].leave(), seats[0].sit(false), seats[3].act('dance'), seats[5].slurp().
+  // await stage.advance(1.5) plays the room forward 1.5 seconds at once, which also works in a hidden tab.
+  import { createRoom } from '../scene/room.js';
+  import { createSeat } from '../scene/seat.js';
+  import { createStage } from '../scene/stage.js';
+  import { createTable } from '../scene/table.js';
+
+  const stage = createStage(document.querySelector('#room'));
+  const room = createRoom(stage.renderer);
+  stage.scene.add(room.group, createTable(stage.renderer));
+
+  const seats = [0, 1, 2, 3, 4, 5].map((seat) => createSeat(stage.scene, seat, (...moment) => console.log(...moment)));
+  for (const seat of seats) seat.sit(true);
+  stage.everyFrame.push((time, dt) => {
+    room.update(time);
+    const walker = seats.map((seat) => seat.walker).find(Boolean) ?? null;
+    for (const seat of seats) seat.update(time, dt, walker);
+  });
+  Object.assign(window, { seats, stage });
+</script>

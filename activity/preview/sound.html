@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sound preview</title>
+  <style>
+    body { margin: 16px; background: #15110e; color: #e8dccb; font: 14px system-ui, sans-serif; }
+    h2 { font-size: 15px; margin: 18px 0 6px; }
+    button { margin: 0 6px 6px 0; padding: 6px 10px; background: #2a221b; color: inherit; border: 1px solid #4a3c30; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #3a2f25; }
+    pre { font-size: 12px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<h2>Cues</h2>
+<div id="cues"></div>
+<h2>Gestures</h2>
+<div id="gestures"></div>
+<h2>Measure</h2>
+<button id="measure">Render every sound offline and measure it</button>
+<button id="burst">Render everything at once</button>
+<button id="tantrum">Render a whole tantrum</button>
+<button id="brawl">Render a whole brawl</button>
+<button id="pileUp">Render the brawl's loudest moment</button>
+<pre id="report"></pre>
+<script type="module">
+  import { RENDER_LEAD, render } from '../sound.js';
+  import { cue } from '../scene/cues.js';
+  import { FLIP_HEAVE, GESTURES, PUMMEL_BLOWS, TANTRUM_SLAMS } from '../scene/gestures.js';
+  import { GESTURE_SECONDS } from '../tuning.js';
+
+  const CUES = [
+    ['cardOut'], ['cardLand'], ['cardFlip'], ['cardsSwept'], ['bananaLand', 0], ['bananaLand', 20], ['bananasFly'],
+    ['slam', 0.4], ['slam', 0.7], ['slam', 1], ['scatter'], ['chairScrape'], ['chairFall'], ['step'], ['thud'],
+    ['push'], ['win'], ['bigWin'], ['blackjack'], ['loss'], ['bigLoss'], ['broke'], ['press'], ['refuse'],
+    ['tableFlip'], ['tableCrash'], ['blow', 0.3], ['blow', 0.6], ['blow', 1], ['tableSet'],
+  ];
+  const label = ([name, detail]) => (detail === undefined ? name : `${name} ${detail}`);
+
+  function addButton(parent, text, onPress) {
+    const button = document.createElement('button');
+    button.textContent = text;
+    button.addEventListener('click', onPress);
+    document.getElementById(parent).append(button);
+  }
+
+  for (const [name, detail] of CUES) addButton('cues', label([name, detail]), () => cue(name, detail));
+  addButton('cues', 'a pile of 12', () => {
+    for (let n = 0; n < 12; n++) setTimeout(() => cue('bananaLand', n), n * 60);
+  });
+  addButton('cues', 'a deal of 6', () => {
+    for (let i = 0; i < 6; i++) {
+      setTimeout(() => cue('cardOut'), i * 130);
+      setTimeout(() => cue('cardLand'), i * 130 + 420);
+    }
+  });
+  addButton('cues', 'walking', () => {
+    for (let i = 0; i < 8; i++) setTimeout(() => cue('step'), i * 280);
+  });
+  // A big loss as the table sees it: the sting, then the tantrum and the cowering dealer, three slams, the scatter.
+  const TANTRUM = [
+    ['bigLoss', undefined, 0],
+    ['act', 'tantrum', 0.3],
+    ['act', 'cower', 0.3],
+    ...TANTRUM_SLAMS.map((k, i) => ['slam', [0.5, 0.75, 1][i], 0.3 + k * GESTURE_SECONDS.tantrum]),
+    ['scatter', undefined, 0.3 + TANTRUM_SLAMS[2] * GESTURE_SECONDS.tantrum],
+  ];
+  addButton('cues', 'a whole tantrum', () => {
+    for (const [name, detail, at] of TANTRUM) setTimeout(() => cue(name, detail), at * 1000);
+  });
+  addButton('cues', 'charging', () => {
+    for (let i = 0; i < 6; i++) setTimeout(() => cue('step'), i * 125);
+  });
+
+  // The dealer has won five times running. The loser's chair goes over, the table is heaved at the back wall with
+  // everything on it, the table watches, the loser charges four metres and beats the dealer out of its chair,
+  // dusts its hooves, the table laughs, and the table is set back on its feet.
+  const ONLOOKERS = 5;
+  const FLIP = 0.6;
+  const HEAVE = FLIP + FLIP_HEAVE * GESTURE_SECONDS.flipTable;
+  const CRASH = HEAVE + 0.75;
+  const CHARGE = CRASH + 0.25;
+  const PUMMEL = CHARGE + 6 * 0.125;
+  const KICK = PUMMEL + PUMMEL_BLOWS.at(-1).at * GESTURE_SECONDS.pummel;
+  const DUST = KICK + 0.9;
+  const LAUGH = DUST + GESTURE_SECONDS.dustOff;
+  const SET = LAUGH + GESTURE_SECONDS.laugh + 0.6;
+  const BRAWL = [
+    ['loss', undefined, 0],
+    ['chairFall', undefined, FLIP - 0.15],
+    ['act', 'flipTable', FLIP],
+    ['tableFlip', undefined, HEAVE],
+    ['scatter', undefined, HEAVE],
+    ...Array.from({ length: ONLOOKERS }, () => ['act', 'recoil', HEAVE]),
+    ['act', 'cower', HEAVE],
+    ['tableCrash', undefined, CRASH],
+    ...Array.from({ length: 6 }, (_, i) => ['step', undefined, CHARGE + i * 0.125]),
+    ['act', 'pummel', PUMMEL],
+    ['act', 'beaten', PUMMEL],
+    ...PUMMEL_BLOWS.flatMap(({ at, strength }, i) => [
+      ['blow', strength, PUMMEL + at * GESTURE_SECONDS.pummel],
+      ...(i % 2 ? [['act', 'wince', PUMMEL + at * GESTURE_SECONDS.pummel + 0.05]] : []),
+    ]),
+    ['chairFall', undefined, KICK + 0.05],
+    ['thud', undefined, KICK + 0.6],
+    ['act', 'dustOff', DUST],
+    ['act', 'laugh', LAUGH],
+    ['act', 'laugh', LAUGH + 0.2],
+    ['act', 'slowClap', LAUGH + 0.4],
+    ...Array.from({ length: 4 }, (_, i) => ['step', undefined, SET - 1.5 + i * 0.35]),
+    ['tableSet', undefined, SET],
+    ['chairScrape', undefined, SET + 1],
+  ].sort((a, b) => a[2] - b[2]);
+  addButton('cues', 'a whole brawl', () => {
+    for (const [name, detail, at] of BRAWL) setTimeout(() => cue(name, detail), at * 1000);
+  });
+  for (const name of Object.keys(GESTURES)) addButton('gestures', name, () => cue('act', name));
+
+  const decibels = (x) => (20 * Math.log10(x)).toFixed(1);
+
+  function measure(buffer) {
+    const samples = buffer.getChannelData(0).subarray(Math.round(RENDER_LEAD * buffer.sampleRate));
+    let peak = 0;
+    let peakAt = 0;
+    let energy = 0;
+    let last = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const size = Math.abs(samples[i]);
+      energy += size * size;
+      if (size > peak) [peak, peakAt] = [size, i];
+      if (size > 0.001) last = i;
+    }
+    const tenths = Array.from({ length: 10 }, (_, s) => {
+      const from = Math.floor((s * last) / 10);
+      const to = Math.floor(((s + 1) * last) / 10);
+      let sum = 0;
+      for (let i = from; i < to; i++) sum += samples[i] ** 2;
+      return Math.sqrt(sum / Math.max(1, to - from));
+    });
+    const loudest = Math.max(...tenths);
+    return {
+      peak: decibels(peak),
+      rms: decibels(Math.sqrt(energy / Math.max(1, last))),
+      peakAt: (peakAt / buffer.sampleRate).toFixed(3),
+      length: (last / buffer.sampleRate).toFixed(3),
+      shape: tenths.map((x) => Math.round((9 * x) / loudest)).join(''),
+      ...spectrum(samples, last, buffer.sampleRate),
+    };
+  }
+
+  // Average power spectrum over 2048-sample frames: the centroid, and the share of energy in four bands.
+  function spectrum(samples, last, sampleRate) {
+    const size = 2048;
+    const power = new Float64Array(size / 2);
+    for (let start = 0; start + size <= Math.max(last, size); start += size) {
+      const re = Float64Array.from({ length: size }, (_, i) => (samples[start + i] ?? 0) * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / size)));
+      const im = new Float64Array(size);
+      fft(re, im);
+      for (let i = 0; i < size / 2; i++) power[i] += re[i] ** 2 + im[i] ** 2;
+    }
+    const hz = (i) => (i * sampleRate) / size;
+    let total = 0;
+    let weighted = 0;
+    const bands = [0, 0, 0, 0];
+    power.forEach((p, i) => {
+      total += p;
+      weighted += p * hz(i);
+      bands[hz(i) < 200 ? 0 : hz(i) < 1000 ? 1 : hz(i) < 4000 ? 2 : 3] += p;
+    });
+    return {
+      centroid: Math.round(weighted / total),
+      bands: bands.map((b) => Math.round((100 * b) / total)).join('/'),
+    };
+  }
+
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+    for (let length = 2; length <= n; length <<= 1) {
+      const angle = (-2 * Math.PI) / length;
+      for (let i = 0; i < n; i += length) {
+        for (let k = 0; k < length / 2; k++) {
+          const wr = Math.cos(angle * k);
+          const wi = Math.sin(angle * k);
+          const a = i + k;
+          const b = a + length / 2;
+          const tr = re[b] * wr - im[b] * wi;
+          const ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr;
+          im[b] = im[a] - ti;
+          re[a] += tr;
+          im[a] += ti;
+        }
+      }
+    }
+  }
+
+  const report = document.getElementById('report');
+
+  document.getElementById('measure').addEventListener('click', async () => {
+    const rows = [];
+    const everything = [...CUES, ...Object.keys(GESTURES).map((name) => ['act', name])];
+    for (const [name, detail] of everything) {
+      const seconds = name === 'act' ? GESTURE_SECONDS[detail] + 1.5 : 3;
+      rows.push({ sound: label([name, detail]), ...measure(await render([[name, detail]], seconds)) });
+    }
+    window.measured = rows;
+    report.textContent = 'sound | peak dB | rms dB | peak at s | length s | envelope by tenths | centroid Hz | % <200/200-1k/1k-4k/>4k\n'
+      + rows.map((r) => Object.values(r).join(' | ')).join('\n');
+  });
+
+  document.getElementById('tantrum').addEventListener('click', async () => {
+    window.tantrumMeasured = measure(await render(TANTRUM, 5));
+    report.textContent = `a whole tantrum: ${JSON.stringify(window.tantrumMeasured)}`;
+  });
+
+  document.getElementById('brawl').addEventListener('click', async () => {
+    window.brawlMeasured = measure(await render(BRAWL, BRAWL.at(-1)[2] + 1.5));
+    report.textContent = `a whole brawl: ${JSON.stringify(window.brawlMeasured)}`;
+  });
+
+  // The crash, the scatter, every onlooker recoiling, the dealer cowering and the attacker screaming, all at once.
+  document.getElementById('pileUp').addEventListener('click', async () => {
+    window.pileUpMeasured = measure(await render([
+      ['tableCrash'], ['tableFlip'], ['scatter'], ['act', 'cower'], ['act', 'pummel'],
+      ...Array.from({ length: ONLOOKERS }, () => ['act', 'recoil']),
+    ], 3));
+    report.textContent = `the brawl's loudest moment: ${JSON.stringify(window.pileUpMeasured)}`;
+  });
+
+  document.getElementById('burst').addEventListener('click', async () => {
+    const everyone = (cues) => [...cues, ...cues, ...cues, ...cues, ...cues, ...cues];
+    const buffer = await render([
+      ...everyone([['slam', 1], ['act', 'applaud'], ['act', 'laugh'], ['act', 'touchdown'], ['thud'], ['chairFall']]),
+      ['blackjack'], ['bigLoss'], ['broke'], ['bananasFly'], ['cardsSwept'],
+    ], 4);
+    window.burstMeasured = measure(buffer);
+    report.textContent = `everything at once: ${JSON.stringify(window.burstMeasured)}`;
+  });
+</script>
+</body>
+</html>

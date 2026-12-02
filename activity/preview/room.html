@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Room preview</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #050404; }
+    #info { position: fixed; left: 8px; top: 8px; color: #bbb; font: 12px monospace; white-space: pre; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="info"></div>
+  <script type="module">
+    // The room with the table and the game's own lights and renderer settings, seen from fixed views:
+    // ?view=name, or the number keys. Draws on demand, so it works in a background tab: showView(name).
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+    import { addLights } from '../scene/lights.js';
+    import { createRoom } from '../scene/room.js';
+    import { createTable } from '../scene/table.js';
+
+    const VIEWS = {
+      game: { fov: 30, position: [0, 17, 7.5], target: [0, 0.8, 0.9] },
+      top: { fov: 50, position: [0, 15, 1.41], target: [0, 0, 1.4] },
+      north: { fov: 55, position: [0, 1.9, 2.6], target: [0, 1.8, -4.4] },
+      south: { fov: 55, position: [0, 1.9, -1.2], target: [0.6, 1.5, 7.2] },
+      east: { fov: 55, position: [-1.8, 1.9, 0.8], target: [7, 1.5, 0.8] },
+      west: { fov: 55, position: [1.8, 1.9, 0.8], target: [-7, 1.5, 0.8] },
+      up: { fov: 60, position: [0, 1.5, 3.6], target: [0, 3.8, 0.2] },
+      floor: { fov: 55, position: [-1.5, 0.35, 5.6], target: [0, 1.1, 0] },
+      door: { fov: 50, position: [0.5, 1.8, 3.2], target: [3.4, 1.4, 7.6] },
+      outsideSouth: { fov: 40, position: [0, 3, 16], target: [0, 1.2, 1.5] },
+      outsideEast: { fov: 40, position: [16, 3.5, 1.5], target: [0, 1.2, 1.5] },
+      corner: { fov: 40, position: [-12, 10, 14], target: [0, 1, 1.4] },
+    };
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.append(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.22;
+    addLights(scene);
+    const table = createTable(renderer);
+    const room = createRoom(renderer);
+    scene.add(table, room.group);
+
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80);
+    const info = document.getElementById('info');
+    let seconds = 0;
+
+    // The room's cutaway follows the camera a frame late, so each view is drawn twice.
+    function render() {
+      room.update(seconds);
+      renderer.render(scene, camera);
+      renderer.render(scene, camera);
+    }
+
+    // Draw calls and triangles of the room alone in this view, with every light counted.
+    function measure() {
+      table.visible = false;
+      render();
+      const { calls, triangles } = renderer.info.render;
+      let lights = 0;
+      scene.traverse((object) => { if (object.isLight) lights++; });
+      table.visible = true;
+      render();
+      return { calls, triangles, lights };
+    }
+
+    function showView(name) {
+      const view = VIEWS[name] ?? VIEWS.game;
+      camera.fov = view.fov;
+      camera.position.set(...view.position);
+      camera.lookAt(...view.target);
+      camera.updateProjectionMatrix();
+      const { calls, triangles, lights } = measure();
+      info.textContent = `${name}: room alone ${calls} calls, ${triangles} tris; ${lights} lights`;
+    }
+
+    function resize(width = innerWidth, height = innerHeight) {
+      renderer.setSize(width, height);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      render();
+    }
+
+    addEventListener('resize', () => resize());
+    addEventListener('keydown', (event) => {
+      const name = Object.keys(VIEWS)[Number(event.key) - 1];
+      if (name) showView(name);
+    });
+    resize();
+    showView(new URLSearchParams(location.search).get('view') ?? 'game');
+    Object.assign(window, { room, table, renderer, scene, camera, render, measure, showView, resize, VIEWS });
+  </script>
+</body>
+</html>

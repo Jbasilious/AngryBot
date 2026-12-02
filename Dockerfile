@@ -1,8 +1,8 @@
-#Build stage
+#Build stage (the Gradle build also builds the blackjack activity page, downloading its own Node)
 
 FROM gradle:latest AS BUILD
 WORKDIR /usr/app/
-COPY . . 
+COPY . .
 RUN gradle build
 
 # Package stage
@@ -12,4 +12,5 @@ ENV JAR_NAME=AngryBot-3.0.0-all.jar
 ENV APP_HOME=/usr/app/
 WORKDIR $APP_HOME
 COPY --from=BUILD $APP_HOME .
-ENTRYPOINT exec java -jar $APP_HOME/build/libs/$JAR_NAME  
+EXPOSE 3001
+ENTRYPOINT exec java -jar $APP_HOME/build/libs/$JAR_NAME

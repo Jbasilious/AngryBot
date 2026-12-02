@@ -1,0 +1,571 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Horse preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font: 11px sans-serif; color: #ddd; }
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+  #labels div { position: absolute; padding: 2px 4px; background: #0008; }
+</style>
+<div id="labels"></div>
+<script type="module">
+  // Dev only. ?view=top for the game camera. In the console:
+  //   pose('tantrum', 0.5, 'angry') freezes every horse 0.5 s into a gesture, in a mood
+  //   sheet('tantrum', 'angry', 2) one horse at six moments of a gesture, from the game camera, the side and the front
+  //   walkSheet('angry', 2)        one horse through a stride of its walk
+  //   runSheet(2)                  one horse through a stride of its charge
+  //   riseSheet(2)                 one horse from sitting to standing
+  //   brawlSheet('pummel', [0.1, 0.5]) one horse standing through a brawl gesture, at the table or the dealer
+  //   ketamineSheet(2)             one horse after more and more lines
+  //   moodSheet(2)                 one horse in every mood
+  //   where(2)                     where its hooves, muzzle and hat are, in its own space
+  //   reach(2, 0, { hoof: [x, y, z] }) how to move its left arm so the hoof (or elbow, wrist) gets to a point
+  //   stance(true, true), play('dance'), view(x, y, z, tx, ty, tz), draw()
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+  import { createChair } from '../scene/chair.js';
+  import { onCue } from '../scene/cues.js';
+  import { createDealerHorse, createPlayerHorse } from '../scene/horse.js';
+  import { FLIP_STANCE, GESTURES, MOODS, PUMMEL_BLOWS, PUMMEL_STANCE } from '../scene/gestures.js';
+  import { arm, arms, bendOver, crouch } from '../scene/gestures/body.js';
+  import { DEALER, TABLE } from '../scene/layout.js';
+  import { GESTURE_SECONDS, WALK } from '../tuning.js';
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  document.body.append(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#1a1714');
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+  const top = new URLSearchParams(location.search).get('view') === 'top';
+  camera.position.set(...(top ? [0, 8.5, 3.4] : [2.6, 2.6, 3.2]));
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 1.3, 0.3);
+
+  scene.add(new THREE.HemisphereLight('#bcd', '#432', 0.7));
+  const lamp = new THREE.SpotLight('#ffe2b8', 120, 0, 0.6, 0.6);
+  lamp.position.set(0.5, 6, 1.5);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(2048, 2048);
+  lamp.shadow.bias = -0.0004;
+  lamp.shadow.normalBias = 0.03;
+  lamp.shadow.radius = 4;
+  scene.add(lamp, lamp.target);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#4a3a2c' }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  // The table's padded rail is 1.17 high about 1.1 in front of a seated horse; the felt is 1.1 high beyond it.
+  const felt = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.1, 1.4), new THREE.MeshStandardMaterial({ color: '#1b4033' }));
+  felt.position.set(0, 1.05, 1.9);
+  felt.receiveShadow = true;
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.14, 0.16), new THREE.MeshStandardMaterial({ color: '#2a1a12' }));
+  rail.position.set(0, 1.1, 1.1);
+  rail.receiveShadow = true;
+  scene.add(floor, felt, rail);
+
+  const horses = [0, 1, 2, 3, 4, 5].map(createPlayerHorse).concat(createDealerHorse());
+  // Each horse sits at a station of its own: its chair, and the pint on the rail at its right.
+  const stations = horses.map((horse, i) => {
+    const station = new THREE.Group();
+    station.position.x = (i - 3) * 1.3;
+    const pint = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.18, 12), new THREE.MeshStandardMaterial({ color: '#e2cf63', transparent: true, opacity: 0.72 }));
+    pint.position.set(-0.42, 1.17 + 0.09, 1.12);
+    station.add(horse.root, createChair(), pint);
+    scene.add(station);
+    return station;
+  });
+  window.horses = horses;
+  Object.assign(window, { THREE, scene, lamp, GESTURES, GESTURE_SECONDS, MOODS });
+
+  // Ends any gesture without starting a fidget, then holds `mood` at once.
+  function reset(horse, mood) {
+    horse.setMood('asleep');
+    horse.update(5, 100);
+    horse.update(5, 100);
+    horse.setMood(mood);
+    horse.stand(false);
+    horse.walk(false);
+    horse.settle();
+    horse.update(5, 0);
+  }
+
+  // Freezes every horse `seconds` into a gesture (and in a mood), so a single frame of it can be looked at.
+  window.pose = (gesture, seconds, mood = 'idle') => {
+    window.frozen = true;
+    for (const horse of horses) {
+      reset(horse, mood);
+      if (gesture) horse.act(gesture);
+      horse.update(5, seconds);
+    }
+    draw();
+  };
+  window.view = (x, y, z, tx = 0, ty = 1.3, tz = 0.3) => { camera.position.set(x, y, z); controls.target.set(tx, ty, tz); draw(); };
+  window.play = (gesture) => { window.frozen = false; horses.forEach((horse) => horse.act(gesture)); };
+  window.stance = (standing, walking = false) => {
+    window.frozen = false;
+    for (const horse of horses) {
+      horse.stand(standing);
+      horse.walk(walking);
+    }
+  };
+
+  // The joints, found in the order buildRig makes them, since a horse does not hand out its rig.
+  function jointsOf(horse) {
+    const groups = (object) => object.children.filter((child) => child.isGroup);
+    const body = horse.root.children[0];
+    const [neck, , shoulderL, , shoulderR] = groups(body);
+    const shoulders = [shoulderL, shoulderR];
+    const elbows = shoulders.map((shoulder) => groups(shoulder)[0]);
+    const head = groups(neck)[0];
+    return { body, neck, head, hat: groups(head).at(-1).children[0], shoulders, elbows, knees: elbows.map((elbow) => groups(elbow)[0]) };
+  }
+
+  // Finds how far to lift, fold, lean and sweep arm `i` and bend its wrist (as `arm` in gestures/body.js does) so its
+  // elbow, wrist and hoof get as near as they can to `targets` ({ elbow, wrist, hoof }: points in the horse's own
+  // space), from the pose the horse is in now. Tries from many random starts and keeps the best.
+  // Returns [lift, fold, lean, sweep, wrist, error].
+  const RANGE = [[-1, 3.2], [-0.6, 2.7], [-1.8, 1.8], [-1.6, 1.6], [-0.6, 1.8]];
+  window.reach = (who, i, targets, tries = 30) => {
+    const rig = jointsOf(horses[who]);
+    const root = horses[who].root;
+    const joints = [rig.shoulders[i], rig.elbows[i], rig.knees[i]];
+    const rest = joints.map((joint) => joint.rotation.clone());
+    const side = i ? -1 : 1;
+    const points = { elbow: [rig.elbows[i], [0, 0, 0]], wrist: [rig.knees[i], [0, 0, 0]], hoof: [rig.knees[i], [-0.01 * side, -0.08, 0.44]] };
+    const miss = (p) => {
+      joints[0].rotation.set(rest[0].x - p[0], rest[0].y + side * p[3], rest[0].z + side * p[2]);
+      joints[1].rotation.set(rest[1].x - p[1], rest[1].y, rest[1].z);
+      joints[2].rotation.set(rest[2].x - p[4], rest[2].y, rest[2].z);
+      root.updateMatrixWorld(true);
+      // A little for every joint turned, so that of the ways to get there it picks the least contorted.
+      let error = 0.03 * p.reduce((sum, v) => sum + Math.abs(v), 0);
+      for (const [name, target] of Object.entries(targets)) {
+        const [joint, offset] = points[name];
+        error += root.worldToLocal(joint.localToWorld(new THREE.Vector3(...offset))).distanceTo(new THREE.Vector3(...target));
+      }
+      return error;
+    };
+    const descend = (start) => {
+      let best = start;
+      let error = miss(best);
+      for (let step = 0.4; step > 0.002; step /= 2) {
+        for (let improved = true; improved;) {
+          improved = false;
+          for (let n = 0; n < 5; n++) for (const sign of [1, -1]) {
+            const tried = [...best];
+            tried[n] = THREE.MathUtils.clamp(tried[n] + sign * step, ...RANGE[n]);
+            const e = miss(tried);
+            if (e < error - 1e-5) { error = e; best = tried; improved = true; }
+          }
+        }
+      }
+      return [...best, error];
+    };
+    let best = descend([0, 0, 0, 0, 0]);
+    for (let n = 0; n < tries; n++) {
+      const found = descend(RANGE.map(([low, high]) => low + Math.random() * (high - low)));
+      if (found[5] < best[5]) best = found;
+    }
+    joints.forEach((joint, n) => joint.rotation.copy(rest[n]));
+    return best.map((v) => +v.toFixed(2));
+  };
+
+  // Where a horse's hooves, muzzle and hat are, in its own space.
+  window.where = (who = 2) => {
+    const horse = horses[who];
+    horse.root.updateMatrixWorld(true);
+    const local = (object, offset) => {
+      const point = object.localToWorld(new THREE.Vector3(...offset));
+      return horse.root.worldToLocal(point).toArray().map((v) => +v.toFixed(2));
+    };
+    const rig = jointsOf(horse);
+    return {
+      leftHoof: local(rig.knees[0], [-0.01, -0.08, 0.44]),
+      rightHoof: local(rig.knees[1], [0.01, -0.08, 0.44]),
+      leftElbow: local(rig.elbows[0], [0, 0, 0]),
+      muzzle: local(rig.head, [0, -0.54, 0.31]),
+      mouth: local(rig.head, [0, -0.52, 0.27]),
+      chin: local(rig.head, [0, -0.43, 0.17]),
+      eyes: local(rig.head, [0, -0.14, 0.12]),
+      poll: local(rig.head, [0, 0, 0]),
+      hat: local(rig.hat, [0, 0, 0]),
+    };
+  };
+
+  // The cameras a sheet looks from, relative to the horse. The game camera looks down from nearly overhead;
+  // for the dealer it is out in front.
+  // `span` is how many metres across the tile shows.
+  const VIEWS = {
+    game: (dealer) => ({ from: dealer ? [0, 8.5, 4.5] : [0.3, 8.5, -0.4], at: [0, 1.3, 0.55], span: 1.6 }),
+    side: () => ({ from: [5, 1.7, 0.7], at: [0, 1.6, 0.7], span: 1.9 }),
+    front: () => ({ from: [-2.6, 2.6, 4.2], at: [0, 1.6, 0.5], span: 1.9 }),
+    stood: () => ({ from: [5, 1.4, 0.4], at: [0, 1.3, 0.4], span: 2.8 }),
+    sprawled: () => ({ from: [0.3, 8.5, -0.4], at: [0, 1.3, 0.55], span: 3.4 }),
+    sprawledFront: () => ({ from: [-2.6, 2.8, 5.2], at: [0, 1.5, 0.5], span: 3.4 }),
+    floor: () => ({ from: [0.3, 8.5, -0.4], at: [0, 0.5, -1.0], span: 2.4 }),
+    floorSide: () => ({ from: [5, 1.2, -1.0], at: [0, 0.6, -1.0], span: 2.8 }),
+  };
+  const tileCamera = new THREE.PerspectiveCamera();
+
+  // Draws a grid: one column per frame, one row per camera. `frames` are [label, setUp] pairs; each setUp poses
+  // horse `who` for its column. The other stations are hidden so they do not block the view.
+  function drawSheet(who, frames, rows = ['game', 'side', 'front']) {
+    stations.forEach((station, i) => { station.visible = i === who; });
+    const origin = stations[who].position;
+    lamp.position.set(origin.x + 0.5, 6, 1.5);
+    lamp.target.position.set(origin.x, 0, 0.5);
+    lamp.target.updateMatrixWorld();
+    const cameras = rows.map((row) => {
+      const { from, at, span } = VIEWS[row](who === 6);
+      return { from: from.map((v, n) => v + origin.getComponent(n)), at: at.map((v, n) => v + origin.getComponent(n)), span };
+    });
+    drawTiles(frames.map(([label, setUp]) => [label, () => setUp(horses[who])]), cameras);
+    stations.forEach((station) => { station.visible = true; });
+  }
+
+  // Draws a grid: one column per frame, one row per camera ({ from, at, span }, in the room).
+  function drawTiles(frames, cameras) {
+    window.frozen = true;
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
+    renderer.setScissorTest(true);
+    const width = innerWidth / frames.length;
+    const height = innerHeight / cameras.length;
+    const labels = document.getElementById('labels');
+    labels.innerHTML = '';
+    frames.forEach(([label, setUp], column) => {
+      setUp();
+      cameras.forEach(({ from, at, span }, line) => {
+        const distance = Math.hypot(from[0] - at[0], from[1] - at[1], from[2] - at[2]);
+        tileCamera.aspect = width / height;
+        tileCamera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(span / 2 / tileCamera.aspect / distance));
+        tileCamera.position.set(...from);
+        tileCamera.lookAt(...at);
+        tileCamera.updateProjectionMatrix();
+        const x = column * width;
+        const y = (cameras.length - 1 - line) * height;
+        renderer.setViewport(x, y, width, height);
+        renderer.setScissor(x, y, width, height);
+        renderer.render(scene, tileCamera);
+      });
+      labels.insertAdjacentHTML('beforeend', `<div style="left:${column * width}px;top:0">${label}</div>`);
+    });
+    renderer.setScissorTest(false);
+  }
+
+  // The brawl, with a round table and the dealer's chair where the game has them. `brawlSheet` shows horse `who`
+  // standing through `moments` of `gesture` where it does it: FLIP_STANCE from the table's centre ('table'),
+  // PUMMEL_STANCE in front of the dealer, which plays `beaten` alongside and goes over in its chair at the last blow
+  // ('dealer'), or out on the floor ('floor'). It looks from the side, from behind the horse, from the far side
+  // (over the dealer's shoulder) and from the game camera, `span` metres across.
+  const roundTable = new THREE.Group();
+  {
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(TABLE.radius, TABLE.radius, 0.164, 64), new THREE.MeshStandardMaterial({ color: '#1b4033' }));
+    top.position.y = TABLE.height - 0.082;
+    const pad = new THREE.Mesh(new THREE.TorusGeometry(TABLE.radius - TABLE.rail / 2, TABLE.rail / 2, 12, 96).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2b1512' }));
+    pad.scale.y = 0.55;
+    pad.position.y = TABLE.height + 0.02;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, TABLE.height - 0.16, 16), new THREE.MeshStandardMaterial({ color: '#2e1c11' }));
+    leg.position.y = (TABLE.height - 0.16) / 2;
+    roundTable.add(top, pad, leg);
+    roundTable.traverse((part) => { part.castShadow = part.receiveShadow = true; });
+    roundTable.visible = false;
+    scene.add(roundTable);
+  }
+
+  function brawlStage(who, gesture, k, place) {
+    const attacker = stations[who];
+    const dealer = stations[6];
+    stations.forEach((station, i) => { station.visible = i === who || (place === 'dealer' && i === 6); });
+    attacker.children.slice(1).forEach((prop) => { prop.visible = false; });
+    dealer.children[2].visible = false;
+    felt.visible = rail.visible = false;
+    roundTable.visible = place === 'table';
+    tip(6, 0);
+    attacker.position.set(0, 0, place === 'table' ? FLIP_STANCE : DEALER.chair.z + PUMMEL_STANCE);
+    attacker.rotation.y = Math.PI;
+    dealer.position.copy(DEALER.chair);
+    reset(horses[who], 'idle');
+    horses[who].stand(true);
+    horses[who].settle();
+    horses[who].update(5, 0);
+    horses[who].act(gesture);
+    horses[who].update(5, k * GESTURE_SECONDS[gesture]);
+    if (place !== 'dealer') return;
+    const seconds = k * GESTURE_SECONDS.beaten;
+    const down = PUMMEL_BLOWS.at(-1).at * GESTURE_SECONDS.beaten;
+    reset(horses[6], 'idle');
+    horses[6].act('beaten');
+    horses[6].update(5, Math.min(seconds, down));
+    if (seconds <= down) return;
+    horses[6].setMood('outCold');
+    horses[6].update(5, seconds - down);
+    tip(6, -1.5 * Math.min(1, (seconds - down) / WALK.fall) ** 2);
+  }
+
+  function brawlCameras(place, span) {
+    const z = { table: FLIP_STANCE - 0.6, dealer: DEALER.chair.z + PUMMEL_STANCE / 2, floor: 0 }[place];
+    return [
+      { from: [6, 1.9, z], at: [0, 1.6, z], span },
+      { from: [-3.8, 2.6, z + 3.8], at: [0, 1.6, z], span },
+      { from: [-4.5, 2.8, z - 1.5], at: [0, 2.1, z], span },
+      { from: [0.3, 8.5, z + 3.5], at: [0, 1.2, z], span },
+    ];
+  }
+
+  window.brawlSheet = (gesture, moments = [0.1, 0.25, 0.4, 0.55, 0.7, 0.9], who = 2, place = undefined, span = 3.4, rows = [0, 1, 3]) => {
+    place ??= { pummel: 'dealer', flipTable: 'table' }[gesture] ?? 'floor';
+    const kept = stations.map((station) => [station.visible, station.position.clone(), station.rotation.clone()]);
+    const { at } = brawlCameras(place, span)[0];
+    lamp.position.set(rows.includes(2) ? -3 : 3, 9, at[2] + 3);
+    lamp.target.position.set(...at);
+    lamp.target.updateMatrixWorld();
+    drawTiles(moments.map((k) => [`${gesture} ${k}`, () => brawlStage(who, gesture, k, place)]), rows.map((n) => brawlCameras(place, span)[n]));
+    tip(6, 0);
+    stations.forEach((station, i) => {
+      station.visible = kept[i][0];
+      station.position.copy(kept[i][1]);
+      station.rotation.copy(kept[i][2]);
+      station.children.forEach((child) => { child.visible = true; });
+    });
+    felt.visible = rail.visible = true;
+    roundTable.visible = false;
+  };
+
+  window.sheet = (gesture, mood = 'idle', who = 2, moments = [0.08, 0.22, 0.38, 0.52, 0.68, 0.85], rows = undefined) => {
+    drawSheet(who, moments.map((k) => [`${gesture} ${k}`, (horse) => {
+      reset(horse, mood);
+      horse.act(gesture);
+      horse.update(5, k * GESTURE_SECONDS[gesture]);
+    }]), rows);
+  };
+
+  // Several gestures side by side: `moments` are [gesture, k] pairs.
+  window.mixedSheet = (moments, who = 2, rows = ['game', 'side'], mood = 'idle') => {
+    drawSheet(who, moments.map(([gesture, k]) => [`${gesture} ${k}`, (horse) => {
+      reset(horse, mood);
+      horse.act(gesture);
+      horse.update(5, k * GESTURE_SECONDS[gesture]);
+    }]), rows);
+  };
+
+  // After each of `lines` of ketamine, `seconds` after the last one.
+  window.ketamineSheet = (who = 2, lines = [1, 3, 5, 7, 9, 10], rows = ['sprawled', 'sprawledFront'], seconds = 8) => {
+    const horse = horses[who];
+    reset(horse, 'idle');
+    horse.update(5, 1000);
+    let done = 0;
+    drawSheet(who, lines.map((count) => [`${count} lines`, () => {
+      for (; done < count; done++) {
+        horse.act('bump');
+        horse.update(5, 0);
+        horse.update(5, 0.5 * GESTURE_SECONDS.bump);
+      }
+      horse.setMood('asleep');
+      horse.update(5, GESTURE_SECONDS.bump);
+      horse.setMood('idle');
+      horse.settle();
+      horse.update(5 + seconds, seconds);
+      horse.update(5 + seconds, 0);
+    }]), rows);
+  };
+
+  window.moodSheet =(who = 2, moods = Object.keys(MOODS), rows = undefined) => {
+    drawSheet(who, moods.map((mood) => [mood, (horse) => {
+      reset(horse, mood);
+      horse.update(7, 0);
+    }]), rows);
+  };
+
+  // A stride of the walk, `columns` moments `step` seconds apart, in a mood.
+  window.walkSheet = (mood = 'idle', who = 2, columns = 6, step = 0.06) => {
+    const horse = horses[who];
+    reset(horse, mood);
+    horse.stand(true);
+    horse.walk(true);
+    horse.settle();
+    drawSheet(who, Array.from({ length: columns }, (_, n) => [`${mood} walk ${n}`, (h) => h.update(5 + n * step, n ? step : 0)]), ['stood', 'game']);
+  };
+
+  // A stride of the charge at the dealer, the same way.
+  window.runSheet = (who = 2, columns = 6, step = 0.05, rows = ['stood', 'front']) => {
+    const horse = horses[who];
+    reset(horse, 'angry');
+    horse.stand(true);
+    horse.charge(true);
+    horse.settle();
+    felt.visible = rail.visible = stations[who].children[1].visible = false;
+    drawSheet(who, Array.from({ length: columns }, (_, n) => [`run ${n}`, (h) => h.update(5 + n * step, n ? step : 0)]), rows);
+    felt.visible = rail.visible = stations[who].children[1].visible = true;
+    horse.charge(false);
+  };
+
+  // For trying poses out in the console before they go into gestures/: `arm`, `arms` and `bendOver` from
+  // gestures/body.js, and sheets of made-up moods (`tryHolds([(rig, t) => ...])`) and gestures
+  // (`tryGesture((rig, k) => ..., seconds)`).
+  Object.assign(window, { arm, arms, bendOver, crouch });
+  window.tryHolds = (holds, who = 2, rows = undefined, posture = { nod: 0, droop: 0, ears: 0 }) => {
+    holds.forEach((hold, n) => { MOODS[`try${n}`] = { ...posture, hold }; });
+    moodSheet(who, holds.map((_, n) => `try${n}`), rows);
+  };
+  window.tryGesture = (move, seconds = 2, mood = 'idle', who = 2, moments = undefined, rows = undefined) => {
+    GESTURES.trying = move;
+    GESTURE_SECONDS.trying = seconds;
+    sheet('trying', mood, who, moments, rows);
+  };
+
+  // Tips a horse over backward with its chair, about the chair's back feet, as a faint does (0 sets it back up).
+  window.tip = (who, angle = -1.5) => {
+    const chair = stations[who].children[1];
+    const backFeet = new THREE.Vector3(0, 0, -0.31);
+    for (const thing of [horses[who].root, chair]) {
+      thing.rotation.x = angle;
+      thing.position.copy(backFeet).add(backFeet.clone().negate().applyAxisAngle(new THREE.Vector3(1, 0, 0), angle));
+    }
+  };
+
+  // Sitting to standing, through the blend.
+  window.riseSheet = (who = 2, amounts = [0, 0.2, 0.4, 0.6, 0.8, 1]) => {
+    drawSheet(who, amounts.map((amount) => [`stand ${amount}`, (horse) => {
+      reset(horse, 'idle');
+      horse.stand(true);
+      horse.update(5, -Math.log(1 - Math.min(amount, 0.999)) / 6);
+    }]), ['side', 'front', 'game']);
+  };
+
+  // A hash of the motion: every joint of fresh copies of the seven horses through every gesture (in a calm mood
+  // and an angry one, and cut short), every mood held, every change of mood, getting up and sitting down, each
+  // gait through a stride, and a stretch of fidgeting, with the cues they give. Random numbers are pinned at 0.5
+  // while it runs, so the result changes only when the motion does.
+  let fingerprinting = null;
+  onCue((name, detail) => fingerprinting?.(`cue ${name} ${detail}`));
+  window.fingerprint = () => {
+    let a = 0xdeadbeef;
+    let b = 0x41c6ce57;
+    let lines = 0;
+    const write = (line) => {
+      for (let n = 0; n < line.length; n++) {
+        const c = line.charCodeAt(n);
+        a = Math.imul(a ^ c, 2654435761);
+        b = Math.imul(b ^ c, 1597334677);
+      }
+      lines++;
+    };
+    const random = Math.random;
+    Math.random = () => 0.5;
+    fingerprinting = write;
+    const copies = [0, 1, 2, 3, 4, 5].map(createPlayerHorse).concat(createDealerHorse());
+    const gestures = Object.keys(GESTURES).sort();
+    const moods = Object.keys(MOODS);
+    const sample = (horse, label) => {
+      const numbers = [label];
+      horse.root.traverse(({ position, rotation, scale }) => {
+        for (const v of [position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, scale.x, scale.y, scale.z]) numbers.push(v.toFixed(6));
+      });
+      numbers.push(horse.acting);
+      write(numbers.join(' '));
+    };
+    for (const horse of copies) {
+      for (const mood of ['idle', 'angry']) {
+        for (const gesture of gestures) {
+          for (let n = 0; n <= 20; n++) {
+            reset(horse, mood);
+            horse.act(gesture);
+            horse.update(5, (n / 20) * GESTURE_SECONDS[gesture]);
+            sample(horse, `${mood} ${gesture} ${n}`);
+          }
+        }
+      }
+      gestures.forEach((gesture, i) => {
+        reset(horse, 'idle');
+        horse.act(gesture);
+        horse.update(5, 0.5 * GESTURE_SECONDS[gesture]);
+        horse.act(gestures[(i + 1) % gestures.length]);
+        for (let n = 0; n < 5; n++) {
+          horse.update(5 + 0.06 * n, 0.06);
+          sample(horse, `cut ${gesture} ${n}`);
+        }
+      });
+      for (const mood of moods) {
+        for (const t of [5, 6.3, 7.7]) {
+          reset(horse, mood);
+          horse.update(t, 0);
+          sample(horse, `${mood} ${t}`);
+        }
+      }
+      for (const from of moods) {
+        for (const to of moods.filter((mood) => mood !== from)) {
+          reset(horse, from);
+          horse.setMood(to);
+          for (let n = 1; n <= 5; n++) {
+            horse.update(5 + 0.15 * n, 0.15);
+            sample(horse, `${from} to ${to} ${n}`);
+          }
+        }
+      }
+      for (const up of [true, false]) {
+        reset(horse, 'idle');
+        horse.stand(!up);
+        horse.settle();
+        horse.stand(up);
+        for (let n = 1; n <= 5; n++) {
+          horse.update(5 + 0.12 * n, 0.12);
+          sample(horse, `stand ${up} ${n}`);
+        }
+      }
+      // A stride of each gait (its step length over its speed, twice), then the walk easing off.
+      for (const [mood, stride] of [['idle', 1.6 / 2.3], ['angry', 1.9 / 3.6], ['gutted', 1.44 / 2.3]]) {
+        reset(horse, mood);
+        horse.stand(true);
+        horse.walk(true);
+        horse.settle();
+        for (let n = 1; n <= 16; n++) {
+          horse.update(5 + (stride / 16) * n, stride / 16);
+          sample(horse, `walk ${mood} ${n}`);
+        }
+        horse.walk(false);
+        for (let n = 1; n <= 5; n++) {
+          horse.update(6 + 0.1 * n, 0.1);
+          sample(horse, `stop ${mood} ${n}`);
+        }
+      }
+      reset(horse, 'idle');
+      for (let n = 1; n <= 40; n++) {
+        horse.update(5 + 0.5 * n, 0.5);
+        sample(horse, `fidget ${n}`);
+      }
+      reset(horse, 'keen');
+      horse.watch(new THREE.Vector3(1, 1.5, 2));
+      horse.update(5, 0.3);
+      sample(horse, 'watch');
+    }
+    fingerprinting = null;
+    Math.random = random;
+    const hex = (h) => (h >>> 0).toString(16).padStart(8, '0');
+    return `${lines} lines ${hex(a)}${hex(b)}`;
+  };
+
+  // Draws one frame now. A hidden tab gets no animation frames, so anything that changes the picture calls this.
+  function draw() {
+    document.getElementById('labels').innerHTML = '';
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
+    renderer.setViewport(0, 0, innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  window.draw = draw;
+
+  const clock = new THREE.Clock();
+  renderer.setAnimationLoop(() => {
+    const dt = clock.getDelta();
+    if (window.frozen) return;
+    for (const horse of horses) horse.update(clock.elapsedTime, dt);
+    draw();
+  });
+</script>

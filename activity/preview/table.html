@@ -1,0 +1,134 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Table preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; font: 12px sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .pin { position: absolute; left: 0; top: 0; padding: 2px 6px; border-radius: 9px; background: rgba(0, 0, 0, 0.6); color: #fff; }
+</style>
+<canvas id="room"></canvas>
+<div id="pins"></div>
+<script type="module">
+  // Dev only: the real game fed table states written by hand, so any moment of a round can be staged.
+  // In the console:
+  //   const s = table({ phase: 'PLAYING', round: 2, turn: [1, 0], dealer: [card('9'), hidden],
+  //     seats: { 1: player({ hands: [hand(['10', '6'], { bet: 50 })] }) } });
+  //   game.sync(s); await game.advance(2);
+  // await twoLosses(0, [2, 3, 5], 15) has seat 0 go for the dealer, then await playRound({ losers: [0] }) plays on.
+  // `pins` stand where the HUD pins its numbers, to check nothing in the room sits under them.
+  import { createGame } from '../scene/game.js';
+  import { CARD, REACH, SEATS, TABLE, handPoint, seatPoint } from '../scene/layout.js';
+
+  const pins = document.querySelector('#pins');
+  let anchors = [];
+  const game = createGame(document.querySelector('#room'), (state) => {
+    anchors = state.seats.flatMap((player, seat) => !player ? [] : [
+      [seatPoint(seat, REACH.bet, TABLE.height, 0.3), 'bet'],
+      ...player.hands.map((hand, h) => [handPoint(seat, h, player.hands.length, (hand.cards.length - 1) / 2, CARD.width / 2 + 0.11), hand.total]),
+    ]);
+    pins.innerHTML = anchors.map(([, text]) => `<div class="pin">${text}</div>`).join('');
+  });
+  game.everyFrame.push(() => anchors.forEach(([point], i) => {
+    const { x, y } = game.toScreen(point);
+    const pin = pins.children[i];
+    pin.style.transform = `translate(${x - pin.offsetWidth / 2}px, ${y - pin.offsetHeight / 2}px)`;
+  }));
+
+  const VALUES = { A: 11, J: 10, Q: 10, K: 10 };
+  const hidden = { hidden: true };
+
+  function card(rank, suit = 'S') {
+    return { rank, suit };
+  }
+
+  function hand(ranks, { bet = 50, done = false, doubled = false, result, payout } = {}) {
+    const cards = ranks.map((rank) => card(rank, 'SHDC'[Math.floor(Math.random() * 4)]));
+    let total = cards.reduce((sum, { rank }) => sum + (VALUES[rank] ?? Number(rank)), 0);
+    let aces = ranks.filter((rank) => rank === 'A').length;
+    for (; total > 21 && aces; aces--) total -= 10;
+    const soft = aces > 0;
+    return {
+      cards, total, soft, bet, doubled,
+      done: done || total >= 21,
+      blackjack: cards.length === 2 && total === 21,
+      bust: total > 21,
+      canSplit: cards.length === 2 && (VALUES[ranks[0]] ?? Number(ranks[0])) === (VALUES[ranks[1]] ?? Number(ranks[1])),
+      ...(result && { result, payout }),
+    };
+  }
+
+  function player({ name = 'Horse', id, balance = 900, bet = 0, ready = false, leaving = false, connected = true, hands = [] } = {}) {
+    return { userId: id ?? name, name, balance, bet, ready, leaving, connected, hands };
+  }
+
+  // `seats` is { seatNumber: player }. `turn` is [seat, hand].
+  function table({ phase = 'BETTING', round = 1, seats = {}, dealer = [], turn = null } = {}) {
+    const revealed = !dealer.some((c) => c.hidden);
+    const shown = dealer.filter((c) => !c.hidden).map((c) => c.rank);
+    const dealerHand = hand(shown.length ? shown : ['2']);
+    return {
+      type: 'state', phase, round, now: Date.now(), deadline: 0, maxBet: 500,
+      seats: Array.from({ length: SEATS }, (_, seat) => seats[seat] ?? null),
+      dealer: {
+        cards: dealer, total: dealer.length ? dealerHand.total : 0, revealed,
+        bust: revealed && dealerHand.bust, blackjack: revealed && dealerHand.blackjack,
+      },
+      turn: turn && { seat: turn[0], hand: turn[1] },
+      log: [],
+    };
+  }
+
+  async function step(state, seconds) {
+    game.sync(state);
+    await game.advance(seconds);
+  }
+
+  // A whole round, betting to results, with a horse in each of `losers` and `winners`. Rounds count on from
+  // the last one played here. Leaves the room `seconds` after the results.
+  let rounds = 0;
+  async function playRound({ losers = [], winners = [], seconds = 4 } = {}) {
+    const round = ++rounds;
+    const seated = (hands) => Object.fromEntries([...losers, ...winners].map((seat) => [seat, player({ name: `Horse ${seat}`, bet: 50, hands: hands(seat) })]));
+    const lost = hand(['10', '7'], { bet: 50, done: true, result: 'LOSE', payout: 0 });
+    const won = hand(['10', '9'], { bet: 50, done: true, result: 'WIN', payout: 100 });
+    await step(table({ phase: 'BETTING', round, seats: seated(() => []) }), 1);
+    await step(table({ phase: 'PLAYING', round, turn: [losers[0] ?? 0, 0], dealer: [card('10'), hidden], seats: seated(() => [hand(['10', '7'])]) }), 2);
+    await step(table({ phase: 'ROUND_OVER', round, dealer: [card('10'), card('8')], seats: seated((seat) => [losers.includes(seat) ? lost : won]) }), seconds);
+  }
+
+  // Two rounds lost running at `seat`, with company at `others`: its horse goes for the dealer at the second
+  // round's results, and the room is left `seconds` on from there.
+  async function twoLosses(seat, others = [], seconds = 0) {
+    await playRound({ losers: [seat], winners: others });
+    await playRound({ losers: [seat], winners: others, seconds });
+  }
+
+  // A close look at two pints on the rail (one full, one after `sips` pulls), drawn once over the room
+  // from `from` looking at `to`.
+  async function closeUp(from, to, sips = 3) {
+    const { ACESFilmicToneMapping, HemisphereLight, PerspectiveCamera, Scene, SpotLight, Vector3, WebGLRenderer } = await import('three');
+    const { createDrink } = await import('../scene/drinks.js');
+    const { createTable } = await import('../scene/table.js');
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%';
+    document.body.append(canvas);
+    const renderer = new WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.toneMapping = ACESFilmicToneMapping;
+    const scene = new Scene();
+    const lamp = new SpotLight('#ffd9ab', 210, 0, 0.66, 0.8);
+    lamp.position.set(0, 7.2, 0.5);
+    scene.add(lamp, new HemisphereLight('#93a4c2', '#3a2a1c', 0.55), createTable(renderer));
+    createDrink(scene, 2).arrive(true);
+    const emptier = createDrink(scene, 3);
+    emptier.arrive(true);
+    for (let i = 0; i < sips; i++) emptier.sip();
+    const camera = new PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 50);
+    camera.position.set(...from);
+    camera.lookAt(new Vector3(...to));
+    renderer.render(scene, camera);
+    return () => canvas.remove();
+  }
+
+  Object.assign(window, { game, card, hand, hidden, player, table, step, closeUp, playRound, twoLosses });
+</script>

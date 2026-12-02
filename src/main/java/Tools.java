@@ -11,10 +11,7 @@ import opennlp.tools.parser.ParserModel;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.DayOfWeek;
-import java.time.Duration;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
+import java.time.*;
 import java.util.*;
 
 public class Tools {
@@ -73,9 +70,30 @@ public class Tools {
         }
         return false;
     }
+    static boolean modCheck(MessageReceivedEvent event, Boolean Gorb, Boolean Sscott) {
+        if ((Gorb && event.getAuthor().getId().equals("328689134606614528")) || (Sscott && event.getAuthor().getId().equals("823356197108318320"))) return true;
+        else {
+            ListIterator<Role> roles = Objects.requireNonNull(event.getMember()).getRoles().listIterator();
+            while (roles.hasNext()) {
+                if (roles.next().hasPermission(Permission.MODERATE_MEMBERS)) return true;
+            }
+        }
+        return false;
+    }
 
     static boolean modCheck(Member member, Boolean Gorb) {
         if (Gorb && member.getId().equals("328689134606614528")) return true;
+        else {
+            ListIterator<Role> roles = Objects.requireNonNull(member).getRoles().listIterator();
+            while (roles.hasNext()) {
+                if (roles.next().hasPermission(Permission.MODERATE_MEMBERS)) return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean modCheck(Member member, Boolean Gorb, Boolean Sscott) {
+        if ((Gorb && member.getId().equals("328689134606614528")) || (Sscott && member.getId().equals("823356197108318320"))) return true;
         else {
             ListIterator<Role> roles = Objects.requireNonNull(member).getRoles().listIterator();
             while (roles.hasNext()) {
@@ -283,6 +301,10 @@ public class Tools {
             // Convert the current time from EST to MST
             ZonedDateTime nowMST = nowEST.withZoneSameInstant(ZoneId.of("America/Denver"));
 
+            //Check if its Black Friday
+            boolean isBlackFriday = nowMST.getDayOfWeek() == DayOfWeek.FRIDAY && nowMST.getMonth() == Month.NOVEMBER && nowMST.getDayOfMonth() >= 23 && nowMST.getDayOfMonth() <= 29 ;
+
+
             // Check if it's Thursday
             boolean isThursday = nowMST.getDayOfWeek() == DayOfWeek.THURSDAY;
 
@@ -291,7 +313,8 @@ public class Tools {
             boolean isBetween3And5PM = hour >= 15 && hour < 17;
             boolean isBetween3And4PM = hour >= 15 && hour < 16;
 
-            return (isThursday && isBetween3And5PM) || (!isThursday && isBetween3And4PM);
+
+            return (isThursday && isBetween3And5PM) || (!isThursday && isBetween3And4PM) || isBlackFriday;
         }
 
         public static String camelCase(String input){

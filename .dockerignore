@@ -1,0 +1,7 @@
+activity/node_modules
+activity/dist
+build
+.gradle
+.dev
+.idea
+out

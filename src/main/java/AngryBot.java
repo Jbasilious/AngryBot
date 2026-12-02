@@ -18,6 +18,7 @@ import net.dv8tion.jda.api.utils.FileUpload;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -79,6 +80,7 @@ public class AngryBot extends ListenerAdapter {
         commands.put("std", () -> Hooker.std(mostRecentEvent));
         commands.put("link", () -> Affiliates.links(mostRecentEvent));
         commands.put("links", () -> Affiliates.links(mostRecentEvent));
+        commands.put("blackjack", () -> BlackjackCommand.run(mostRecentEvent));
 
         AffiliateMap.forEach((s, s2) -> commands.put(s.toLowerCase(), () -> Affiliates.singleLink(mostRecentEvent)));
 
@@ -91,6 +93,7 @@ public class AngryBot extends ListenerAdapter {
                 .setMemberCachePolicy(MemberCachePolicy.ALL) // ignored if chunking enabled
                 .enableIntents(GatewayIntent.GUILD_MEMBERS).build();
 
+        BlackjackCommand.startActivityServer(jda);
     }
 
 
@@ -439,22 +442,41 @@ public class AngryBot extends ListenerAdapter {
 
     private void startPolling() {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-        scheduler.scheduleAtFixedRate(() -> {
-            try {
-                Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new URL(FEED_URL).openStream());
 
-                doc.getDocumentElement().normalize();
+        scheduler.scheduleWithFixedDelay(new Runnable() {
+            private String lastVideoId;
 
-                NodeList entries = doc.getElementsByTagName("entry");
-                if (entries.getLength() > 0) {
-                    Element entry = (Element) entries.item(0); // first video entry
+            @Override
+            public void run() {
+                try {
+                    DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+                    factory.setNamespaceAware(true);
 
-                    String videoId = entry.getElementsByTagName("yt:videoId").item(0).getTextContent();
+                    Document doc;
+                    try (InputStream in = new URL(FEED_URL).openStream()) {
+                        doc = factory.newDocumentBuilder().parse(in);
+                    }
 
-                    String title = entry.getElementsByTagName("title").item(0).getTextContent();
+                    doc.getDocumentElement().normalize();
 
-                    // Find the <link rel="alternate" href="..."> element
-                    NodeList links = entry.getElementsByTagName("link");
+                    NodeList entries = doc.getElementsByTagNameNS("*", "entry");
+                    if (entries.getLength() == 0) {
+                        return;
+                    }
+
+                    Element entry = (Element) entries.item(0);
+
+                    Node videoIdNode = entry.getElementsByTagNameNS("*", "videoId").item(0);
+                    Node titleNode = entry.getElementsByTagNameNS("*", "title").item(0);
+                    NodeList links = entry.getElementsByTagNameNS("*", "link");
+
+                    if (videoIdNode == null || titleNode == null) {
+                        return;
+                    }
+
+                    String videoId = videoIdNode.getTextContent();
+                    String title = titleNode.getTextContent();
+
                     String link = null;
                     for (int i = 0; i < links.getLength(); i++) {
                         Element linkEl = (Element) links.item(i);
@@ -464,21 +486,23 @@ public class AngryBot extends ListenerAdapter {
                         }
                     }
 
-
                     if (lastVideoId == null) {
                         lastVideoId = videoId;
-                    } else if (link != null && (!videoId.equals(lastVideoId))) {
-                        System.out.print("post video");
+                        return;
+                    }
+
+                    if (link != null && !videoId.equals(lastVideoId) && !link.contains("https://www.youtube.com/shorts/")) {
                         lastVideoId = videoId;
+                        System.out.println("post video");
                         postToDiscord(title, link);
                     }
-                }
 
-            } catch (Exception e) {
-                System.err.println("Error polling YouTube RSS feed:");
-                e.printStackTrace();
+                } catch (Exception e) {
+                    System.err.println("Error polling YouTube RSS feed:");
+                    e.printStackTrace();
+                }
             }
-        }, 0, 5, TimeUnit.MINUTES); // start immediately, repeat every 5 minutes
+        }, 0, 5, TimeUnit.MINUTES);
     }
 
 

@@ -4,3 +4,7 @@
 /.gradle/
 /.idea/
 /gradle/
+/.dev/
+/activity/node_modules/
+/activity/dist/
+/src/main/resources/activity-web/

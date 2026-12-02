@@ -1,0 +1,408 @@
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+
+/* The room is drawn in 3D (scene/). This file is only the HUD that floats over it. */
+:root {
+  --page: #0e1012;
+  --surface: #23272b;
+  --ink: #f6f5f2;
+  --ink-2: #c9cdd1;
+  --muted: #7d848a;
+  --good: #46d05e;
+  --critical: #ff5d55;
+  --accent: #f6d46a;
+  --glass: rgb(11 12 14 / 0.8);
+  --glass-light: rgb(11 12 14 / 0.55);
+
+  --display: "Barlow Condensed", system-ui, sans-serif;
+  --text: "Barlow", system-ui, sans-serif;
+  --radius: 10px;
+  --panel-radius: 18px;
+  --target: 48px;
+  --gap: 8px;
+  --margin: 16px;
+  /* Numbers that sit straight on the room carry their own dark edge to stay readable. */
+  --edge: 0 1px 2px #000, 0 0 8px rgb(0 0 0 / 0.8);
+
+  /* Everything in my hand scales with my cards. The dock keeps room for a hand and the tray at all times. */
+  --card: clamp(60px, 11vh, 104px);
+  --me-pad: 16px;
+  --hand-height: calc(var(--card) * 1.4 + 2 * var(--me-pad));
+  --tray: 74px;
+  --size-stake: max(22px, calc(var(--card) * 0.44));
+  --size-balance: max(18px, calc(var(--card) * 0.34));
+  --size-button: 22px;
+  --size-small: 17px;
+
+  --safe-top: var(--discord-safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --safe-right: var(--discord-safe-area-inset-right, env(safe-area-inset-right, 0px));
+  --safe-bottom: var(--discord-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --safe-left: var(--discord-safe-area-inset-left, env(safe-area-inset-left, 0px));
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 15px/1.2 var(--text);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Only the HUD's own controls take the pointer: every other press and drag goes through to the room. */
+#app { position: relative; height: 100%; overflow: hidden; }
+#app :is(#labels, #dock, #top, #emotes) { pointer-events: none; }
+#app :is(button, input) { pointer-events: auto; }
+#room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#labels { position: absolute; inset: 0; }
+
+/* The dark closing in as my horse does more ketamine: --numb from 0 to 1, --breath from -1 to 1 (trip.js). */
+#trip {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  --clear: calc(62% - 42% * var(--numb) + 3% * var(--numb) * var(--breath));
+  background: radial-gradient(ellipse farthest-corner at center,
+    transparent var(--clear),
+    rgb(58 20 92 / calc(0.15 + 0.6 * var(--numb))) calc(var(--clear) + 22%),
+    rgb(6 2 14 / min(1, 0.45 + 0.9 * var(--numb))) calc(var(--clear) + 44%));
+  opacity: min(1, 5 * var(--numb));
+}
+
+.number {
+  font-family: var(--display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.banana { width: 1.2em; height: 1em; fill: currentColor; shape-rendering: crispEdges; flex: none; }
+.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: square; }
+
+.timer {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- the dock: my hand, then the buttons */
+
+#dock {
+  position: absolute;
+  left: calc(var(--safe-left) + var(--margin));
+  right: calc(var(--safe-right) + var(--margin));
+  bottom: calc(var(--safe-bottom) + var(--margin));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--margin);
+}
+
+/* The dock is as tall as a hand of cards even before there is one, so the camera never reframes for it. */
+#app.seated #dock { min-height: var(--hand-height); }
+
+#me {
+  order: -1;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: var(--me-pad) calc(var(--me-pad) * 1.5);
+  border-radius: var(--panel-radius);
+  background: var(--glass);
+}
+
+#hands { display: flex; align-items: center; gap: 28px; }
+#hands:empty { display: none; }
+
+.hand { --w: var(--card); position: relative; display: flex; align-items: center; gap: 14px; transition: opacity 0.3s; }
+.hand.aside { --w: calc(var(--card) * 0.7); opacity: 0.6; }
+.hand.lost .cards { opacity: 0.4; }
+.hand .timer { position: absolute; left: 0; right: 0; bottom: -10px; }
+.hand.active .timer { visibility: visible; }
+
+/* Every card but the last shows only its left strip, with its index; the strips narrow when space is short. */
+.cards { display: flex; }
+.card {
+  flex: none;
+  width: var(--w);
+  height: calc(var(--w) * 1.4);
+  object-fit: cover;
+  object-position: left top;
+  border-radius: calc(var(--w) * 0.07);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.55);
+}
+.card:not(:last-child) {
+  flex: 0 1 calc(var(--w) * 0.44);
+  width: 0;
+  min-width: calc(var(--w) * 0.3);
+  border-radius: calc(var(--w) * 0.07) 0 0 calc(var(--w) * 0.07);
+}
+
+.total { color: var(--ink); }
+.total.blackjack { color: var(--accent); }
+.total.bust { color: var(--critical); }
+.hand .total { font-size: max(26px, calc(var(--w) * 0.8)); }
+
+#money { flex: none; display: grid; justify-items: start; gap: 8px; }
+#stake { display: flex; align-items: center; gap: 0.25em; font-size: var(--size-stake); }
+#stake:empty { display: none; }
+#stake.won { color: var(--good); }
+#stake.lost { color: var(--critical); }
+#balance { display: flex; align-items: center; gap: 0.25em; font-size: var(--size-balance); color: var(--accent); }
+#balance.broke { color: var(--critical); }
+
+/* The tray keeps one size whichever set of buttons it shows, so nothing jumps as the round moves on. */
+#tray {
+  position: relative;
+  height: var(--tray);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 0 8px;
+  border-radius: var(--panel-radius);
+  background: var(--glass);
+  transition: background 0.2s;
+}
+#tray[data-mode=none] { background: transparent; }
+.set { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; gap: var(--gap); visibility: hidden; }
+#tray[data-mode=betting] #chips, #tray[data-mode=playing] #moves { visibility: visible; }
+#tray .timer { position: absolute; left: var(--panel-radius); right: var(--panel-radius); bottom: 3px; height: 3px; }
+.counting #tray[data-mode=betting] .timer { visibility: visible; }
+
+button { font: inherit; color: inherit; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pressed { transform: scale(0.94); }
+/* A press made a moment too early, waiting for its moment. */
+.early { box-shadow: inset 0 0 0 3px var(--accent); }
+
+.action {
+  min-width: 92px;
+  height: var(--target);
+  display: grid;
+  place-items: center;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: 700 var(--size-button) var(--display);
+  cursor: pointer;
+}
+.action.icon-only { min-width: var(--target); padding: 0; color: var(--ink-2); }
+.action.primary { background: var(--accent); color: var(--page); }
+.action[aria-disabled=true] { background: var(--surface); color: var(--muted); cursor: default; }
+
+.chip {
+  width: var(--target);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 15px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.chip .face { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--surface); color: var(--accent); font-size: 20px; }
+.chip img { width: 34px; height: 34px; }
+.chip[aria-disabled=true] { color: var(--muted); cursor: default; }
+.chip[aria-disabled=true] .face { filter: grayscale(1) brightness(0.7); color: var(--muted); }
+
+/* ---------------------------------------------------------------- pinned to places in the room */
+
+/* labels.js moves each label to its spot every frame with a transform. */
+.label { position: absolute; top: 0; left: 0; white-space: nowrap; will-change: transform; }
+
+.total.dealer { display: block; padding: 4px 12px; border-radius: var(--radius); background: var(--glass); font-size: var(--size-stake); }
+.total.theirs { font-size: var(--size-small); color: var(--ink-2); text-shadow: var(--edge); }
+.total.theirs.blackjack { color: var(--accent); }
+.total.theirs.bust { color: var(--critical); }
+
+/* A player's name and bananas show only on their turn, or while their horse is pointed at. */
+.plate {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 6px 12px 7px;
+  border-radius: var(--radius);
+  background: var(--glass);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.plate.turn, .plate.peek { opacity: 1; }
+.plate.away { color: var(--muted); }
+.name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-size: var(--size-small); }
+.purse { display: flex; align-items: center; gap: 3px; font-size: var(--size-small); color: var(--accent); }
+.plate .timer { width: 100%; height: 3px; }
+.plate.turn .timer { visibility: visible; }
+
+.sit {
+  width: var(--target);
+  height: var(--target);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--page);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+  cursor: pointer;
+}
+
+/* ---------------------------------------------------------------- top right: recenter, leave, settings */
+
+#top {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  right: calc(var(--safe-right) + 12px);
+  display: flex;
+  gap: var(--gap);
+}
+
+.corner {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--glass-light);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.corner[hidden] { display: none; }
+.corner.on, .corner[aria-pressed=true] { background: var(--accent); color: var(--page); }
+
+#settings {
+  position: absolute;
+  top: calc(44px + var(--gap));
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--page);
+}
+#settings[hidden] { display: none; }
+#settings .corner { background: var(--surface); }
+#settings .corner[aria-pressed=true] { background: var(--accent); }
+
+.slider { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px 0 10px; color: var(--ink-2); }
+.slider input { width: 140px; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+/* ---------------------------------------------------------------- top left: what my horse does for fun */
+
+#emotes {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  left: calc(var(--safe-left) + 12px);
+  display: flex;
+  flex-wrap: wrap;
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px - 3 * (44px + var(--gap)));
+  gap: var(--gap);
+}
+
+#hats {
+  position: absolute;
+  top: calc(44px + var(--gap));
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: var(--gap);
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--page);
+}
+#hats[hidden] { display: none; }
+
+/* What a button does, the moment the pointer is over it. Touch screens have no hover to show it on. */
+@media (hover: hover) {
+  [data-tip] { position: relative; }
+  [data-tip]:is(:hover, :focus-visible)::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 2;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--page);
+    color: var(--ink);
+    font: 600 var(--size-small) / 1 var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  [data-tip][aria-expanded=true]::after { display: none; }
+}
+#hats .corner { background: var(--surface); }
+#hats .corner[aria-pressed=true] { background: var(--accent); color: var(--page); }
+
+/* ---------------------------------------------------------------- what shows when */
+
+#app:not(.seated) :is(#tray, #hands, #stake, #emotes, [data-action=leave]) { display: none; }
+
+/* No connection: the room stays as it was, inputs go inert and the banana mark pulses. */
+.offline #balance { color: var(--muted); }
+.offline .sit { background: var(--surface); color: var(--muted); }
+.offline #balance .banana { animation: pulse 1.2s ease-in-out infinite alternate; }
+
+/* Closed table: the room and the banana mark only. */
+.closed :is(#labels, #top, #emotes, #balance .number) { visibility: hidden; }
+.closed #me { background: none; }
+
+/* Discord picture-in-picture and grid: my hand, its total and my balance. */
+.compact :is(#tray, #top, #emotes, #labels, #stake) { display: none; }
+
+@keyframes pulse {
+  to { opacity: 0.3; }
+}
+
+/* ---------------------------------------------------------------- narrow windows and phones held upright */
+
+@media (max-width: 760px) and (min-height: 481px) {
+  :root { --card: clamp(44px, 13vw, 64px); --me-pad: 12px; --margin: 10px; --gap: 6px; --size-button: 20px; }
+  #dock { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: var(--margin); }
+  #app.seated #dock { min-height: calc(var(--hand-height) + var(--margin) + var(--tray)); }
+  #me { justify-content: space-between; gap: 12px; padding: var(--me-pad); }
+  #hands { gap: 12px; }
+  .hand { gap: 10px; }
+  .hand.aside { --w: calc(var(--card) * 0.6); }
+  #money { justify-items: end; }
+  .set > * { flex: 1 1 0; min-width: 0; width: auto; }
+  .action.primary { flex-grow: 1.6; }
+  .chip .face { width: 38px; height: 38px; }
+  .chip img { width: 32px; height: 32px; }
+}
+
+/* ---------------------------------------------------------------- short windows: phones held sideways, picture-in-picture */
+
+@media (max-height: 480px) {
+  :root { --card: clamp(30px, 11vh, 46px); --me-pad: 8px; --tray: 64px; --margin: 10px; --gap: 6px; --target: 44px; --size-button: 19px; }
+  #me { gap: 16px; }
+  #hands { gap: 16px; }
+  .hand { gap: 10px; }
+  .hand .timer { bottom: -6px; height: 3px; }
+  .action { min-width: 64px; padding: 0 10px; }
+  .chip .face { width: 36px; height: 36px; }
+  .chip img { width: 30px; height: 30px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline #balance .banana { animation: none; }
+  .pressed { transform: none; filter: brightness(1.3); }
+}

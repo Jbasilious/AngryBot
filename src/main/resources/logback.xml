@@ -1,0 +1,16 @@
+<configuration>
+    <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} -- %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- The blackjack activity's web server (Javalin/Jetty) logs every WebSocket frame at DEBUG. -->
+    <logger name="org.eclipse.jetty" level="INFO"/>
+    <logger name="io.javalin" level="INFO"/>
+
+    <!-- DEBUG matches logback's default when no config file exists, so the bot's other logging is unchanged. -->
+    <root level="DEBUG">
+        <appender-ref ref="STDOUT"/>
+    </root>
+</configuration>

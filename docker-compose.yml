@@ -26,6 +26,13 @@ services:
       DB_PASS: example
       BOT_TOKEN: token_placeholder
       CARD_URL: "http://cardmaker:8081/"
+      # Blackjack activity (Developer Portal -> your app -> OAuth2). Leave blank to disable it.
+      DISCORD_CLIENT_ID: client_id_placeholder
+      DISCORD_CLIENT_SECRET: client_secret_placeholder
+      ACTIVITY_PORT: 3001
+      BLACKJACK_MAX_BET: 1000
+    ports:
+      - 3001:3001
     depends_on:
       - db
 
