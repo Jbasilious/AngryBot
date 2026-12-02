@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -33,7 +35,7 @@ final class Table {
     static final int HATS = 6;
     static final int EMOTE_GAP_MS = 1500;
     static final int BANANA_GAP_MS = 200;  // bananas can be thrown about as fast as they can be pressed
-    static final Set<String> EMOTES = Set.of("malort", "smoke", "flipOff", "banana");
+    static final Set<String> EMOTES = Set.of("malort", "smoke", "ketamine", "flipOff", "banana");
     static final int BANANA_THROW_COST = 1;
 
     enum Phase {BETTING, PLAYING, DEALER, ROUND_OVER}
@@ -67,6 +69,7 @@ final class Table {
     private final Seat[] seats = new Seat[MAX_SEATS];
     private final Set<Client> clients = new CopyOnWriteArraySet<>();
     private final Deque<String> log = new ArrayDeque<>();
+    private final Set<String> thrownBananas = new HashSet<>();  // ids of those nobody has picked up yet
 
     private Phase phase = Phase.BETTING;
     private long deadline;            // epoch millis, 0 = no countdown running
@@ -206,20 +209,26 @@ final class Table {
         }
         seat.quietUntil = now + (throwing ? BANANA_GAP_MS : EMOTE_GAP_MS);
         lastActivity = now;
-        String json;
-        try {
-            json = JSON.writeValueAsString(Map.of("type", "emote", "seat", i, "action", action));
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+        Map<String, Object> news = new LinkedHashMap<>(Map.of("type", "emote", "seat", i, "action", action));
+        if (throwing) {
+            String banana = UUID.randomUUID().toString();
+            thrownBananas.add(banana);
+            news.put("banana", banana);
         }
-        for (Client c : clients) {
-            try {
-                c.send(json);
-            } catch (RuntimeException e) {
-                clients.remove(c);
-            }
-        }
+        sendAll(toJson(news));
         if (throwing) broadcast();
+        return null;
+    }
+
+    /** Whoever is first to a thrown banana keeps it, whoever threw it. */
+    synchronized String pickUp(String userId, String banana) {
+        int i = seatIndexOf(userId);
+        if (i < 0) return "Take a seat first.";
+        if (!thrownBananas.remove(banana)) return "Someone else got to that banana first.";
+        bank.deposit(guildId, userId, BANANA_THROW_COST, 0);
+        seats[i].balance += BANANA_THROW_COST;
+        sendAll(toJson(Map.of("type", "pickedUp", "seat", i, "banana", banana)));
+        touch();
         return null;
     }
 
@@ -655,7 +664,10 @@ final class Table {
     // ------------------------------------------------------------------ state
 
     synchronized void broadcast() {
-        String json = stateJson();
+        sendAll(stateJson());
+    }
+
+    private void sendAll(String json) {
         for (Client c : clients) {
             try {
                 c.send(json);
@@ -721,8 +733,12 @@ final class Table {
         if (turnSeat >= 0) state.put("turn", Map.of("seat", turnSeat, "hand", turnHand));
         else state.put("turn", null);
         state.put("log", new ArrayList<>(log));
+        return toJson(state);
+    }
+
+    private static String toJson(Map<String, Object> message) {
         try {
-            return JSON.writeValueAsString(state);
+            return JSON.writeValueAsString(message);
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

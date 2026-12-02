@@ -1,4 +1,4 @@
-// Three losses running, and a horse goes for the dealer: the table heaved over and hurled against the north wall
+// Five losses running, and a horse goes for the dealer: the table heaved over and hurled against the north wall
 // with everything on it flying, a charge across the bare floor, a beating that ends with the dealer on its back,
 // and the table heaved back onto its feet exactly where it stood.
 

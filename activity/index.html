@@ -20,6 +20,7 @@
     <symbol id="effects" viewBox="0 0 24 24"><path d="M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3" /></symbol>
     <symbol id="malort" viewBox="0 0 24 24"><path d="M6 4h12l-2 16H8zM7 10h10" /></symbol>
     <symbol id="joint" viewBox="0 0 24 24"><path d="M3 18l13-6 1.5 3L4 20zM19 10c-1.5-1.5 1.5-2.5 0-4.5M22 11c-1.5-1.5 1.5-2.5 0-4.5" /></symbol>
+    <symbol id="bump" viewBox="0 0 24 24"><path d="M2 20h20M5 20c3 0 4-6 7-6s4 6 7 6M12 10V7M8 9L7 7M16 9l1-2M12 3v.5" /></symbol>
     <symbol id="flip" viewBox="0 0 24 24"><path d="M7 21v-8h3V3h4v10h3v8zM10 13v3M14 13v3" /></symbol>
     <symbol id="hat-cap" viewBox="0 0 24 24"><path d="M4 16a7 7 0 0 1 14 0zM18 16h4" /></symbol>
     <symbol id="hat-top" viewBox="0 0 24 24"><path d="M8 4h8v12H8zM4 16h16M8 12h8" /></symbol>
@@ -32,6 +33,7 @@
 
   <div id="app" class="offline">
     <canvas id="room"></canvas>
+    <div id="trip"></div>
     <div id="labels"></div>
 
     <div id="dock">
@@ -62,6 +64,7 @@
     <nav id="emotes" aria-label="Horse">
       <button class="corner" data-action="emote" data-emote="malort" aria-label="Shoot Malört" data-tip="Shoot Malört"><svg class="icon"><use href="#malort" /></svg></button>
       <button class="corner" data-action="emote" data-emote="smoke" aria-label="Smoke a joint" data-tip="Smoke a J"><svg class="icon"><use href="#joint" /></svg></button>
+      <button class="corner" data-action="emote" data-emote="ketamine" aria-label="Bump ketamine" data-tip="Bump ketamine"><svg class="icon"><use href="#bump" /></svg></button>
       <button class="corner" data-action="hats" aria-label="Change hat" data-tip="Change hat" aria-expanded="false" aria-controls="hats"><svg class="icon"><use href="#hat-top" /></svg></button>
       <button class="corner" data-action="emote" data-emote="flipOff" aria-label="Flip off the dealer" data-tip="Flip off the dealer"><svg class="icon"><use href="#flip" /></svg></button>
       <button class="corner" data-action="emote" data-emote="banana" aria-label="Throw a banana at the dealer" data-tip="Throw a banana at the dealer · costs 1"><svg class="banana"><use href="#banana" /></svg></button>

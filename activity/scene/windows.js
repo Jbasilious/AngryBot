@@ -52,6 +52,7 @@ export function addWindows(kit) {
     transparent: true,
     blending: AdditiveBlending,
     depthWrite: false,
+    fog: false,
   });
   const materials = { view, snow, frost, flannel, flame, glow };
   WINDOWS.forEach((window, slot) => addWindow(kit.on(window.wall), wallPlacement(window.wall, window.along), slot, window, materials));

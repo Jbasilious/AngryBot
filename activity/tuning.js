@@ -93,7 +93,13 @@ export const TANTRUM = {
   pintGrabbers: 2,          // the furthest snatch up their pints at the second, which saves them from the third
 };
 
-// A horse that has lost three times running going for the dealer. Speeds in metres a second.
+// A single hoof, or a head, banged on the table. How hard each bang is, is in gestures/outbursts.js.
+export const OUTBURST = {
+  gaspAt: 0.6,              // a bang this hard makes the dealer flinch and the nearest horse gasp
+  gasps: 1,
+};
+
+// A horse that has lost five times running going for the dealer. Speeds in metres a second.
 export const BRAWL = {
   rise: 0.45,               // up out of the chair, which goes over backward behind it
   heaveTilt: 0.5,           // radians the table has tipped on its far side by the time it leaves the hooves
@@ -160,6 +166,38 @@ export const WALK = {
   outCold: 4,
 };
 
+// Joints smoked one after another: from the third on the smoke comes out thicker and hangs in the room as a fog.
+export const HAZE = {
+  inARow: 45,               // seconds from one breath out to the next joint's, at most, to count as in a row
+  from: 3,                  // the joint in a row that starts it
+  first: 0.4,               // how heavy that one's smoke is, from 0 to 1
+  more: 0.2,                // and how much heavier each one after it
+  fill: 0.3,                // of the room, per second of the heaviest breath out
+  clears: 150,              // a room as foggy as it gets is clear again after this long
+  thickest: 0.1,            // the fog's density then, per metre
+  colour: '#8d9196',
+  // At its heaviest a breath out has this much more to it: more puffs, larger, and hanging longer. Each is thinner by
+  // this share, and they billow apart at up to this many metres a second.
+  puffs: 1,
+  grow: 1.2,
+  hang: 0.8,
+  thin: 0.65,
+  billow: 1.6,
+};
+
+// Ketamine, counted in lines.
+export const KETAMINE = {
+  most: 10,
+  lasts: 60,                // seconds after its last line before a horse starts to come round
+  wearsOff: 30,             // and then for each line to wear off
+  melt: 1.6,                // how quickly its body gives way to a new line
+  pullTogether: 9,          // how quickly it gathers itself for a gesture that has to land somewhere
+  tooFarGone: 4,            // lines from which it no longer fidgets
+};
+
+// Picking up a thrown banana: how close to it a press must land, in pixels, and its way to the horse.
+export const PICK_UP = { reach: 26, seconds: 0.45, arc: 0.5 };
+
 export const POSE = {
   hold: 0.6,                // easing into, or out of, the pose a mood holds
   cut: 0.2,                 // a gesture interrupted by another fades out over this long
@@ -171,13 +209,13 @@ export const FIDGET = { soonest: 6, latest: 18 };
 export const GESTURE_SECONDS = {
   tap: 0.55, wave: 0.8, push: 0.7, spread: 0.9, nudge: 0.6, knock: 0.35,
   pump: 1.3, dance: 2.4, touchdown: 2.0, shrug: 1.1,
-  facepalm: 2.0, thunk: 2.6, tantrum: 3.2, twitch: 3.5,
+  facepalm: 2.0, thunk: 2.6, hoofSlam: 2.2, headSlam: 3.6, tantrum: 3.2, twitch: 3.5,
   applaud: 2.0, slowClap: 3.0, laugh: 2.4, gasp: 1.4, hatTip: 1.6, greet: 1.4, despair: 2.0, slurp: 3.4,
   deal: 0.34, flip: 0.5, sweep: 0.9, clear: 0.7, adjustTie: 1.8, shuffle: 1.6, cower: 3.2,
   drum: 1.6, scratch: 2.2, stretch: 2.6, peekLeft: 2.4, peekRight: 2.4, sniff: 2.2,
   checkCards: 2.6, yawn: 2.6, crackNeck: 1.8, hatShake: 2.2, swatFly: 2.4, countBananas: 2.8, nodOff: 3.4, smoke: 9, checkWatch: 1.8,
   flipTable: 1.7, pummel: 5, beaten: 5, dustOff: 2.2, recoil: 1.8, wince: 0.5,
-  flipOff: 2.6, throwBanana: 0.6,
+  flipOff: 2.6, throwBanana: 0.6, bump: 2.8,
 };
 
 export const INPUT = {

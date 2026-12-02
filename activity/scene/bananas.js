@@ -92,6 +92,7 @@ function auraMaterial(aura) {
     blending: AdditiveBlending,
     transparent: true,
     depthWrite: false,
+    fog: false,
   });
   material.userData.pulse = aura.pulse;
   return material;

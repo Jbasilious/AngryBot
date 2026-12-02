@@ -10,7 +10,8 @@ import { calm } from './tween.js';
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const ZOOMS = { Equal: -1, NumpadAdd: -1, Minus: 1, NumpadSubtract: 1 };
 
-// `view` has turn(dx, dy), slide(dx, dy), zoom(factor, x, y), hold(holding) and goHome().
+// `view` has turn(dx, dy), slide(dx, dy), zoom(factor, x, y), hold(holding), goHome() and tap(x, y), which returns
+// whether the tap was on something, and so is no part of a double tap.
 export function createControls(canvas, view) {
   canvas.style.touchAction = 'none';
   const pointers = new Map(); // pointer id -> where it was last in the window
@@ -90,6 +91,11 @@ export function createControls(canvas, view) {
   }
 
   function tap(event) {
+    const { left, top } = canvas.getBoundingClientRect();
+    if (view.tap(event.clientX - left, event.clientY - top)) {
+      lastTap = { at: -Infinity, x: 0, y: 0 };
+      return;
+    }
     const twice = event.timeStamp - lastTap.at < CAMERA.doubleTap * 1000 &&
       Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < CAMERA.tapSlop * 2;
     lastTap = twice ? { at: -Infinity, x: 0, y: 0 } : { at: event.timeStamp, x: event.clientX, y: event.clientY };
@@ -98,7 +104,7 @@ export function createControls(canvas, view) {
 
   function fingers() {
     const [a, b] = pointers.values();
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) };
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
   }
 
   // Two fingers slide the room with their middle, and zoom by how far they spread, toward that middle.

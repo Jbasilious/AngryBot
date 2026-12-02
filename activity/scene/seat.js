@@ -5,7 +5,7 @@ import { CatmullRomCurve3, Group, MathUtils, Vector3 } from 'three';
 import { BRAWL, DRINK, GESTURE_SECONDS, WALK } from '../tuning.js';
 import { cue } from './cues.js';
 import { createDrink } from './drinks.js';
-import { TANTRUM_SLAMS } from './gestures.js';
+import { OUTBURSTS, TANTRUM_SLAMS } from './gestures.js';
 import { createChair } from './chair.js';
 import { PLAYER_HATS } from './hats.js';
 import { createPlayerHorse } from './horse.js';
@@ -28,7 +28,8 @@ const HAT_OFF = 0.52;
 const AT_EASE = new Set(['idle', 'keen', 'smug', 'tense', 'happy', 'gutted']); // moods a horse still answers the table in
 
 // `tell(seat, moment, detail)` lets the table know what happened: 'slammed' (and which slam, from 0),
-// 'calmedDown' (after a tantrum, or back in its chair after a fight), 'fainted', 'arrived' or 'goodbye'.
+// 'banged' (and how hard, from 0 to 1), 'calmedDown' (after a tantrum, or back in its chair after a fight), 'fainted',
+// 'arrived' or 'goodbye'.
 export function createSeat(scene, seat, tell) {
   // The seat's origin is on the chair's back feet and it faces the table, so tipping it over backward
   // takes chair and horse together.
@@ -178,6 +179,19 @@ export function createSeat(scene, seat, tell) {
     await moveChair(0);
   }
 
+  // Plays a furious gesture that hits the table at each of `moments`, telling `hit` which one as it lands.
+  async function hitTable(horse, gesture, moments, hit) {
+    horse.setMood('angry'); // the tantrum ends in the angry mood's pose, and hands over to it only from inside it
+    horse.act(gesture);
+    let done = 0;
+    for (const [n, at] of moments.entries()) {
+      await wait((at - done) * GESTURE_SECONDS[gesture]);
+      done = at;
+      hit(n);
+    }
+    await wait((1 - done) * GESTURE_SECONDS[gesture]);
+  }
+
   // Seconds until the horse in the chair is free to answer the table; Infinity if it is in no state to.
   function freeIn() {
     if (!sitter || scripted || !AT_EASE.has(mood)) return Infinity;
@@ -278,12 +292,14 @@ export function createSeat(scene, seat, tell) {
     wearHat(next) {
       if (sitter && next !== hat && PLAYER_HATS[next]) wearHat(next);
     },
-    // What its player asked of it from the buttons: a pull at the Malört, a joint, or the opposable hoof at the
+    // What its player asked of it from the buttons: a pull at the Malört, a joint, a bump, or the opposable hoof at the
     // dealer, or a banana thrown at it. A horse that is out of its chair or in the middle of a fit has more pressing business.
     emote(action) {
       if (!sitter || scripted || away) return false;
       if (action === 'malort') slurp(true);
-      else if (action === 'smoke') act('smoke');
+      else if (action === 'smoke') {
+        if (!sitter.smoking) act('smoke'); // pressed again, it finishes the one it has lit
+      } else if (action === 'ketamine') act('bump');
       else if (action === 'flipOff') act('flipOff');
       else if (action === 'banana') act('throwBanana');
       else return false;
@@ -311,17 +327,16 @@ export function createSeat(scene, seat, tell) {
       const horse = sitter;
       mood = 'angry';
       then(async () => {
-        horse.setMood('angry'); // the tantrum ends in the angry mood's pose, and hands over to it only from inside it
-        horse.act('tantrum');
-        let done = 0;
-        for (const [slam, at] of TANTRUM_SLAMS.entries()) {
-          await wait((at - done) * GESTURE_SECONDS.tantrum);
-          done = at;
-          tell(seat, 'slammed', slam);
-        }
-        await wait((1 - done) * GESTURE_SECONDS.tantrum);
+        await hitTable(horse, 'tantrum', TANTRUM_SLAMS, (slam) => tell(seat, 'slammed', slam));
         tell(seat, 'calmedDown');
       });
+    },
+    // A loss taken out on the table, in the chair, by one of the OUTBURSTS.
+    outburst(gesture) {
+      const horse = sitter;
+      const bangs = OUTBURSTS[gesture];
+      mood = 'angry';
+      then(() => hitTable(horse, gesture, bangs.map(({ at }) => at), (n) => tell(seat, 'banged', bangs[n].strength)));
     },
     // Lost everything: over backward, chair and all.
     faint() {
@@ -338,7 +353,7 @@ export function createSeat(scene, seat, tell) {
         await tip(place, 0, WALK.rise * 2, ease.inOut);
       });
     },
-    // Lost three times running: up out of the chair, which goes over backward, and `fight(horse)` plays out going for
+    // Lost five times running: up out of the chair, which goes over backward, and `fight(horse)` plays out going for
     // the dealer, resolving once the horse is free to come back to its chair. Whatever the table asks of the
     // seat meanwhile, its bets and its cards included, goes on without it.
     attack(fight) {

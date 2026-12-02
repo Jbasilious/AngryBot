@@ -15,6 +15,7 @@
   //   runSheet(2)                  one horse through a stride of its charge
   //   riseSheet(2)                 one horse from sitting to standing
   //   brawlSheet('pummel', [0.1, 0.5]) one horse standing through a brawl gesture, at the table or the dealer
+  //   ketamineSheet(2)             one horse after more and more lines
   //   moodSheet(2)                 one horse in every mood
   //   where(2)                     where its hooves, muzzle and hat are, in its own space
   //   reach(2, 0, { hoof: [x, y, z] }) how to move its left arm so the hoof (or elbow, wrist) gets to a point
@@ -202,6 +203,8 @@
     side: () => ({ from: [5, 1.7, 0.7], at: [0, 1.6, 0.7], span: 1.9 }),
     front: () => ({ from: [-2.6, 2.6, 4.2], at: [0, 1.6, 0.5], span: 1.9 }),
     stood: () => ({ from: [5, 1.4, 0.4], at: [0, 1.3, 0.4], span: 2.8 }),
+    sprawled: () => ({ from: [0.3, 8.5, -0.4], at: [0, 1.3, 0.55], span: 3.4 }),
+    sprawledFront: () => ({ from: [-2.6, 2.8, 5.2], at: [0, 1.5, 0.5], span: 3.4 }),
     floor: () => ({ from: [0.3, 8.5, -0.4], at: [0, 0.5, -1.0], span: 2.4 }),
     floorSide: () => ({ from: [5, 1.2, -1.0], at: [0, 0.6, -1.0], span: 2.8 }),
   };
@@ -346,6 +349,27 @@
       reset(horse, mood);
       horse.act(gesture);
       horse.update(5, k * GESTURE_SECONDS[gesture]);
+    }]), rows);
+  };
+
+  // After each of `lines` of ketamine, `seconds` after the last one.
+  window.ketamineSheet = (who = 2, lines = [1, 3, 5, 7, 9, 10], rows = ['sprawled', 'sprawledFront'], seconds = 8) => {
+    const horse = horses[who];
+    reset(horse, 'idle');
+    horse.update(5, 1000);
+    let done = 0;
+    drawSheet(who, lines.map((count) => [`${count} lines`, () => {
+      for (; done < count; done++) {
+        horse.act('bump');
+        horse.update(5, 0);
+        horse.update(5, 0.5 * GESTURE_SECONDS.bump);
+      }
+      horse.setMood('asleep');
+      horse.update(5, GESTURE_SECONDS.bump);
+      horse.setMood('idle');
+      horse.settle();
+      horse.update(5 + seconds, seconds);
+      horse.update(5 + seconds, 0);
     }]), rows);
   };
 

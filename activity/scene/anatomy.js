@@ -8,6 +8,7 @@ import { createFinger } from './finger.js';
 import { earGeometry, eyeAt, glossGeometry, headGeometry, neckGeometry } from './head.js';
 import { hide } from './hide.js';
 import { foreFootGeometry, forearmGeometry, shinGeometry, thighGeometry, upperArmGeometry } from './legs.js';
+import { createPowder } from './powder.js';
 import {
   DOCK, ELBOW, HIP, KNEE, NECK, POLL, SHOULDER, STIFLE, TAIL_END, TAIL_MIDDLE, THIGH, onHead, onSide,
 } from './skeleton.js';
@@ -23,6 +24,8 @@ const HAT_TILT = 0.3;
 const SPLIFF_GRIP = { at: [0.078, -0.096, 0.519], turn: [-0.587, -0.512, 1.426] };
 // Where the opposable digit comes out of the right forehoof, at the front of its toe.
 const FINGER_ROOT = [0.01, -0.07, 0.47];
+// Where a bump of ketamine is heaped on it, on the back of the pastern.
+const POWDER_AT = [0.005, -0.01, 0.36];
 
 const gloss = new MeshStandardMaterial({ color: '#0b0908', roughness: 0.1 });
 
@@ -56,7 +59,7 @@ export function buildRig(root, look, hat) {
   const rig = {
     body, torso, neck, head, ears, hat: hatRide, tail: [tailRoot, tailMiddle, tailEnd],
     shoulders: [], elbows: [], knees: [], hips: [], shins: [],
-    eyes, spliff: createSpliff(), finger: createFinger(), smoke: createSmoke(root), mouth: new Vector3(0, -0.53, 0.3),
+    eyes, spliff: createSpliff(), finger: createFinger(), powder: createPowder(), smoke: createSmoke(root), mouth: new Vector3(0, -0.53, 0.3),
   };
   for (const side of [1, -1]) {
     const shoulderAt = onSide(SHOULDER, side);
@@ -81,6 +84,8 @@ export function buildRig(root, look, hat) {
   rig.knees[1].add(rig.spliff);
   rig.finger.position.set(...FINGER_ROOT);
   rig.knees[1].add(rig.finger);
+  rig.powder.position.set(...POWDER_AT);
+  rig.knees[1].add(rig.powder);
   return rig;
 }
 

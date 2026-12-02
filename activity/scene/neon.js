@@ -39,6 +39,7 @@ export function addNeonSign(roomKit, group) {
     transparent: true,
     blending: AdditiveBlending,
     depthWrite: false,
+    fog: false,
   });
   const onWall = (geometry, offset) => geometry.translate(0, HEIGHT, ROOM.north + offset);
 

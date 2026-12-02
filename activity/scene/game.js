@@ -3,16 +3,17 @@
 // answers what the others do.
 
 import { Group, MathUtils, Vector3 } from 'three';
-import { BRAWL, DEALER_IDLE, GESTURE_SECONDS, REACTION, TANTRUM } from '../tuning.js';
+import { BRAWL, DEALER_IDLE, GESTURE_SECONDS, OUTBURST, PICK_UP, REACTION, TANTRUM } from '../tuning.js';
 import { BANANAS } from './bananas.js';
 import { createBrawl } from './brawl.js';
 import { cue } from './cues.js';
 import { createChair } from './chair.js';
 import { createDealing } from './dealing.js';
-import { BANANA_RELEASE, TANTRUM_SLAMS } from './gestures.js';
+import { BANANA_RELEASE, OUTBURSTS, TANTRUM_SLAMS } from './gestures.js';
+import { createHaze } from './haze.js';
 import { createDealerHorse } from './horse.js';
-import { DEALER, REACH, SEATS, seatPoint } from './layout.js';
-import { GRAVITY, TABLE_STANDING, createMess } from './mess.js';
+import { DEALER, REACH, SEATS, TABLE, seatPoint } from './layout.js';
+import { GRAVITY, TABLE_STANDING, createMess, overTable } from './mess.js';
 import { createPiles, netOf } from './piles.js';
 import { createRoom } from './room.js';
 import { CHAIR_DEPTH, createSeat } from './seat.js';
@@ -24,7 +25,11 @@ import { ease, tween, wait } from './tween.js';
 const SMALLEST_BANANA = BANANAS.at(-1).value;
 const LOSSES = new Set(['loss', 'bigLoss', 'broke']);
 const RESULT_GESTURES = { bigWin: 'dance', win: 'pump', push: 'shrug' };
-const LOSSES_BEFORE_A_FIGHT = 3;
+const LOSSES_BEFORE_A_FIGHT = 5;
+// What a horse does about a loss that hurts, and about a huge one: the next in the list each round, so that it never
+// does the same twice running and everyone at the table sees it do the same thing.
+const SORE = ['thunk', 'hoofSlam', 'headSlam'];
+const FURIOUS = ['tantrum', 'hoofSlam', 'headSlam'];
 // A banana thrown at the dealer: how long it would take to reach the face thrown just right (a little hard), how
 // much harder or softer any one throw comes out, how far off the face it is aimed, and how hard it tumbles.
 const THROW = { seconds: 0.4, hardness: 0.2, aimOff: 0.12, spin: 16 };
@@ -83,6 +88,8 @@ export function createGame(canvas, onShown) {
   const piles = createPiles(scene);
   const mess = createMess();
   const strewn = createStrewn(scene);
+  const haze = createHaze(scene);
+  const hopping = new Set(); // what a bang on the table has in the air
   let inFlight = 0; // thrown bananas still in the air
   const dealerBody = DEALER_BODY.map(({ at, radius, head }) => ({
     at,
@@ -93,6 +100,7 @@ export function createGame(canvas, onShown) {
   const brawl = createBrawl(scene, { stage, table, dealerSeat, dealer, seats, cards, mess, looseThings, grabPints });
   let outcomes = []; // how each seat's last round went, which colours how it takes the others' luck
   const lossesRunning = Array(SEATS).fill(0); // rounds in a row each seat's player has lost
+  const fumingOver = Array(SEATS).fill(null); // the round each seat's horse last banged the table about
   let resultsRound = null; // the last round whose results were taken
   let lastAttacker = null; // whose next hit the dazed dealer flinches at
   let current = null;
@@ -106,6 +114,7 @@ export function createGame(canvas, onShown) {
     dealerHorse.watch(walker ?? dealerGaze);
     dealerHorse.update(time, dt);
     for (const seat of seats) seat.update(time, dt, walker);
+    haze.update(dt, seats.reduce((sum, { horse }) => sum + (horse?.fogging ?? 0), dealerHorse.fogging));
     if (inFlight) for (const part of dealerBody) dealerHorse.root.localToWorld(part.center.copy(part.at));
     mess.bumpers = inFlight ? dealerBody : [];
     mess.update(dt);
@@ -172,6 +181,8 @@ export function createGame(canvas, onShown) {
   function onMoment(seat, moment, detail) {
     if (moment === 'slammed') {
       slammed(seat, detail);
+    } else if (moment === 'banged') {
+      banged(seat, detail);
     } else if (moment === 'calmedDown') {
       answer(seat, 'slowClap', REACTION.slowClappers, { order: nearestTo(seat).reverse() });
     } else if (moment === 'fainted') {
@@ -281,7 +292,7 @@ export function createGame(canvas, onShown) {
     if (!player.connected) return 'asleep';
     const net = netOf(player);
     if (state.phase === 'ROUND_OVER' && net > 0) return 'happy';
-    if (state.phase === 'ROUND_OVER' && net < 0) return throwsATantrum(player) ? 'angry' : 'gutted';
+    if (state.phase === 'ROUND_OVER' && net < 0) return throwsATantrum(player) || fumingOver[seat] === state.round ? 'angry' : 'gutted';
     const live = player.hands.filter((hand) => !hand.bust);
     if (player.hands.length && !live.length) return 'gutted';
     if (state.turn?.seat === seat) return 'keen';
@@ -302,7 +313,7 @@ export function createGame(canvas, onShown) {
     const attacker = state === latest ? attackerOf(state) : null;
     outcomes.forEach((outcome, seat) => {
       if (seat === attacker) attack(seat, outcome);
-      else if (outcome) takeResult(seat, outcome, -netOf(state.seats[seat]));
+      else if (outcome) takeResult(state, seat, outcome);
     });
 
     const star = outcomes.indexOf('blackjack');
@@ -353,7 +364,7 @@ export function createGame(canvas, onShown) {
     return -netOf(player) >= REACTION.tantrumAt && player.balance >= SMALLEST_BANANA;
   }
 
-  function takeResult(seat, outcome, lost) {
+  function takeResult(state, seat, outcome) {
     cue(outcome);
     if (outcome === 'blackjack') {
       seats[seat].leap();
@@ -361,14 +372,28 @@ export function createGame(canvas, onShown) {
       piles.burst(seatPoint(seat, REACH.bet));
     } else if (outcome === 'broke') {
       seats[seat].faint();
-    } else if (outcome === 'bigLoss') {
-      seats[seat].tantrum();
-      dealer.look(headOf(seat));
-    } else if (outcome === 'loss') {
-      seats[seat].act(lost >= REACTION.thunkAt ? 'thunk' : 'facepalm');
+    } else if (LOSSES.has(outcome)) {
+      takeLoss(state, seat, outcome);
     } else {
       seats[seat].act(RESULT_GESTURES[outcome]);
     }
+  }
+
+  // A small loss is shrugged off the first time, and hurts as much as a bigger one when it comes on top of another.
+  function takeLoss(state, seat, outcome) {
+    const hurts = -netOf(state.seats[seat]) >= REACTION.thunkAt || lossesRunning[seat] > 1;
+    const ways = outcome === 'bigLoss' ? FURIOUS : hurts ? SORE : ['facepalm'];
+    const gesture = ways[(state.round + seat) % ways.length];
+    if (gesture === 'tantrum') {
+      seats[seat].tantrum();
+    } else if (gesture in OUTBURSTS) {
+      fumingOver[seat] = state.round;
+      seats[seat].outburst(gesture);
+    } else {
+      seats[seat].act(gesture);
+      return;
+    }
+    dealer.look(headOf(seat));
   }
 
   // ---------------------------------------------------------------- the company
@@ -424,7 +449,7 @@ export function createGame(canvas, onShown) {
     nextBusiness = clock + MathUtils.randFloat(DEALER_IDLE.soonest, DEALER_IDLE.latest);
   }
 
-  // ---------------------------------------------------------------- a tantrum
+  // ---------------------------------------------------------------- the table getting hit
 
   // The first slam makes everything on the table jump and the dealer cower, the second throws what lies near
   // the hooves, and the third sends everything flying.
@@ -447,11 +472,29 @@ export function createGame(canvas, onShown) {
     }
   }
 
-  function jump() {
+  // One bang, with a hoof or a head: everything on the table hops, and a hard one gets a start out of the company.
+  function banged(seat, strength) {
+    if (!brawl.tableStands) return;
+    cue('slam', strength);
+    stage.punch(TANTRUM.shake * strength);
+    jump(strength);
+    if (strength < OUTBURST.gaspAt) return;
+    if (clock >= dealerFreeAt) dealer.act('wince');
+    answer(seat, 'gasp', OUTBURST.gasps, { reflex: true });
+  }
+
+  // What is still in the air from the last bang is left to come down first.
+  function jump(strength = 1) {
     for (const { object } of looseThings()) {
+      if (hopping.has(object)) continue;
+      hopping.add(object);
       const rest = object.position.y;
-      const kick = TANTRUM.jump * MathUtils.randFloat(0.5, 1.2);
-      tween({ seconds: 0.32, easing: ease.linear, update: (k) => { object.position.y = rest + Math.sin(k * Math.PI) * kick; } });
+      const kick = TANTRUM.jump * strength * MathUtils.randFloat(0.5, 1.2);
+      tween({
+        seconds: 0.32,
+        easing: ease.linear,
+        update: (k) => { object.position.y = rest + Math.sin(k * Math.PI) * kick; },
+      }).then(() => hopping.delete(object));
     }
   }
 
@@ -468,7 +511,7 @@ export function createGame(canvas, onShown) {
     const thrown = strewn.pickUpFromTable(TABLE_STANDING).map((object) => ({
       object,
       kind: 'banana',
-      thrown: (landed) => landed.then(() => strewn.lay(object)),
+      thrown: (landed) => strewn.fly(object, landed),
     }));
     return [
       ...thrown,
@@ -479,11 +522,11 @@ export function createGame(canvas, onShown) {
   }
 
   // A player pressed one of the horse's buttons. The opposable hoof and a banana in the face get a reaction out of
-  // the table.
-  function emote(seat, action) {
+  // the table. `banana` is the server's name for the one thrown.
+  function emote(seat, action, banana) {
     const acted = seats[seat].emote(action);
     // The banana is paid for, so it flies even when the horse is too busy to wind up for it.
-    if (action === 'banana' && seats[seat].horse) wait(acted ? GESTURE_SECONDS.throwBanana * BANANA_RELEASE : 0).then(() => throwBanana(seat));
+    if (action === 'banana' && seats[seat].horse) wait(acted ? GESTURE_SECONDS.throwBanana * BANANA_RELEASE : 0).then(() => throwBanana(seat, banana));
     if (!acted || action !== 'flipOff') return;
     answer(seat, 'gasp', 1, { reflex: true });
     if (clock >= dealerFreeAt) wait(GESTURE_SECONDS.flipOff * 0.4).then(() => dealer.act('shrug'));
@@ -491,8 +534,8 @@ export function createGame(canvas, onShown) {
 
   // Out of the thrower's hoof at the dealer's face, some throws harder than others: off the dealer and around the
   // room, to lie wherever it ends up.
-  async function throwBanana(seat) {
-    const banana = strewn.banana();
+  async function throwBanana(seat, id) {
+    const banana = strewn.banana(id);
     const from = seatPoint(seat, REACH.chair - 0.45, 1.95, -0.2);
     banana.position.copy(from);
     banana.rotation.set(0, Math.random() * Math.PI * 2, 0);
@@ -504,9 +547,46 @@ export function createGame(canvas, onShown) {
     velocity.multiplyScalar(1 + MathUtils.randFloatSpread(2 * THROW.hardness));
     const spin = new Vector3().randomDirection().multiplyScalar(THROW.spin);
     inFlight++;
-    await mess.toss(banana, 'banana', velocity, spin);
+    await strewn.fly(banana, mess.toss(banana, 'banana', velocity, spin));
     inFlight--;
-    strewn.lay(banana);
+  }
+
+  // The thrown banana lying nearest to (x, y) on screen, within reach of a press there, or null. One on the floor
+  // with the table over it is out of reach.
+  function bananaAt(x, y) {
+    let nearest = null;
+    let best = PICK_UP.reach;
+    strewn.eachLying((id, at) => {
+      const seen = stage.toScreen(at);
+      const distance = Math.hypot(seen.x - x, seen.y - y);
+      if (seen.visible && distance < best && !underTheTable(at)) [nearest, best] = [id, distance];
+    });
+    return nearest;
+  }
+
+  function underTheTable(at) {
+    if (at.y >= TABLE.height || !brawl.tableStands) return false;
+    const eye = stage.eye;
+    return eye.y > TABLE.height && overTable(eye.clone().lerp(at, (eye.y - TABLE.height) / (eye.y - at.y)));
+  }
+
+  // `seat`'s player picked up a thrown banana: it hops from where it lies over to their horse.
+  function pickUp(seat, id) {
+    const banana = strewn.take(id);
+    if (!banana) return;
+    const from = banana.position.clone();
+    const to = seatPoint(seat, REACH.chair - 0.45, 1.6);
+    tween({
+      seconds: PICK_UP.seconds,
+      easing: ease.inOut,
+      update: (k) => {
+        banana.position.lerpVectors(from, to, k);
+        banana.position.y += Math.sin(k * Math.PI) * PICK_UP.arc;
+      },
+    }).then(() => {
+      scene.remove(banana);
+      cue('bananaLand', 0);
+    });
   }
 
   // A banana bouncing off the dealer. One in the face makes it wince.
@@ -519,6 +599,11 @@ export function createGame(canvas, onShown) {
   return {
     sync,
     emote,
+    // How far gone on ketamine the horse in `seat` is, 0 to 1.
+    numbness: (seat) => seats[seat]?.horse?.numb ?? 0,
+    bananaAt,
+    pickUp,
+    onTap: stage.onTap,
     everyFrame: stage.everyFrame,
     toScreen: stage.toScreen,
     advance: stage.advance,

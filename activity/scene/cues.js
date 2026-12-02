@@ -8,7 +8,7 @@
 //   cardsSwept           the round's cards are raked to the discard rack
 //   bananaLand (n)       a banana lands on a pile, as its nth banana
 //   bananasFly           a blackjack throws bananas in the air
-//   slam (strength)      hooves hit the table in a tantrum; 0 to 1, how hard
+//   slam (strength)      hooves, or a head, hit the table in a fury; 0 to 1, how hard
 //   scatter              everything on the table is sent flying
 //   tableFlip            the table is heaved over and thrown clear
 //   tableCrash           the thrown table comes down

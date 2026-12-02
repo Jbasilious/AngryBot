@@ -50,8 +50,9 @@ export function createCamera(canvas) {
   let punchedAt = 0;
   let punchStrength = 0;
   let rollSide = 1;
+  let takeTap = () => false;
 
-  const controls = createControls(canvas, { turn, slide, zoom, hold, goHome });
+  const controls = createControls(canvas, { turn, slide, zoom, hold, goHome, tap: (x, y) => takeTap(x, y) });
 
   function resize() {
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
@@ -223,6 +224,9 @@ export function createCamera(canvas) {
       return moved;
     },
     resetView: goHome,
+    onTap(handle) {
+      takeTap = handle;
+    },
     punch(strength) {
       punchStrength = strength * effects();
       punchedAt = now;
