@@ -53,6 +53,7 @@ function handle(msg) {
       break;
     case 'state':
       session.clockOffset = msg.now - Date.now();
+      alertOnArrival(session.state, msg);
       session.state = msg;
       if (msg.phase === 'BETTING' && mySeat()?.bet) session.lastBet = mySeat().bet;
       render();
@@ -96,6 +97,16 @@ function sitWhereAsked() {
   if (autoSeat === null || mySeat() || session.state.seats[autoSeat] !== null) return;
   send({ type: 'sit', seat: autoSeat });
   autoSeat = null;
+}
+
+const ALERT_USER = '522640710982434816';
+let alertTimer = null;
+function alertOnArrival(before, after) {
+  const seated = (state) => Boolean(state?.seats.some((player) => player?.userId === ALERT_USER));
+  if (!before || seated(before) || !seated(after)) return;
+  $('#alert').hidden = false;
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => ($('#alert').hidden = true), 3000);
 }
 
 let recenterShown = false;
