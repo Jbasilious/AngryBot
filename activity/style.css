@@ -201,6 +201,11 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .action.primary { background: var(--accent); color: var(--page); }
 .action[aria-disabled=true] { background: var(--surface); color: var(--muted); cursor: default; }
 
+/* Over the tray, at the end of a losing streak. */
+#execute { position: absolute; right: 0; bottom: calc(var(--tray) + var(--gap)); background: var(--critical); color: var(--page); }
+#execute[aria-disabled=true] { background: var(--surface); color: var(--muted); }
+#execute[hidden] { display: none; }
+
 .chip {
   width: var(--target);
   display: grid;
@@ -354,7 +359,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* ---------------------------------------------------------------- what shows when */
 
-#app:not(.seated) :is(#tray, #hands, #stake, #emotes, [data-action=leave]) { display: none; }
+#app:not(.seated) :is(#tray, #execute, #hands, #stake, #emotes, [data-action=leave]) { display: none; }
 
 /* No connection: the room stays as it was, inputs go inert and the banana mark pulses. */
 .offline #balance { color: var(--muted); }
@@ -366,7 +371,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .closed #me { background: none; }
 
 /* Discord picture-in-picture and grid: my hand, its total and my balance. */
-.compact :is(#tray, #top, #emotes, #labels, #stake) { display: none; }
+.compact :is(#tray, #execute, #top, #emotes, #labels, #stake) { display: none; }
 
 @keyframes pulse {
   to { opacity: 0.3; }
@@ -378,6 +383,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   :root { --card: clamp(44px, 13vw, 64px); --me-pad: 12px; --margin: 10px; --gap: 6px; --size-button: 20px; }
   #dock { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: var(--margin); }
   #app.seated #dock { min-height: calc(var(--hand-height) + var(--margin) + var(--tray)); }
+  #execute { bottom: calc(100% + var(--gap)); }
   #me { justify-content: space-between; gap: 12px; padding: var(--me-pad); }
   #hands { gap: 12px; }
   .hand { gap: 10px; }

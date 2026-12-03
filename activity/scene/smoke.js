@@ -2,7 +2,7 @@
 // per horse, drawn only while any of it is still in the air.
 
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, Mesh,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Group, LinearSRGBColorSpace, Mesh,
   MeshStandardMaterial, Points, ShaderMaterial, SphereGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -14,6 +14,7 @@ const SIZE = 2.4;
 const PUFFS = 900;
 const DRAG = 1.6;
 const RISE = 0.09;
+const SMOKE = '#9ea3a8';
 
 const paper = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 // The paper, the card crutch at the mouth end, and the ash at the lit end, as one shape.
@@ -26,7 +27,7 @@ const tipGeometry = new SphereGeometry(0.028, 14, 8).scale(1, 0.55, 1).translate
 
 const drawing = new Vector2();
 let puffTexture = null;
-let puffMaterial = null;
+const puffMaterials = {}; // by colour
 
 // A joint lying along +Y from its crutch at the origin to its lit end. Its `ember` brightens as it is drawn on and
 // `tip` is where the lit end is.
@@ -41,12 +42,12 @@ export function createSpliff() {
   return spliff;
 }
 
-// A cloud of smoke hung on `parent`, in its space. `puff(at, velocity, size)` lets out a puff, and `update(dt)`
+// A cloud of smoke, or of anything else as fine, hung on `parent`, in its space. `puff(at, velocity, size)` lets out a puff, and `update(dt)`
 // moves every puff on.
-export function createSmoke(parent) {
+export function createSmoke(parent, colour = SMOKE) {
   puffTexture ??= paintPuff();
-  puffMaterial ??= new ShaderMaterial({
-    uniforms: { map: { value: puffTexture }, scale: { value: 800 } },
+  puffMaterials[colour] ??= new ShaderMaterial({
+    uniforms: { map: { value: puffTexture }, scale: { value: 800 }, colour: { value: new Color().setStyle(colour, LinearSRGBColorSpace) } },
     vertexShader: `
       attribute float size;
       attribute float alpha;
@@ -63,6 +64,7 @@ export function createSmoke(parent) {
       }`,
     fragmentShader: `
       uniform sampler2D map;
+      uniform vec3 colour;
       varying float vAlpha;
       varying float vSpin;
       void main() {
@@ -70,11 +72,12 @@ export function createSmoke(parent) {
         float c = cos(vSpin), s = sin(vSpin);
         vec2 uv = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
         float a = texture2D(map, uv).r * vAlpha;
-        gl_FragColor = vec4(vec3(0.62, 0.64, 0.66), a);
+        gl_FragColor = vec4(colour, a);
       }`,
     transparent: true,
     depthWrite: false,
   });
+  const puffMaterial = puffMaterials[colour];
 
   const position = new BufferAttribute(new Float32Array(PUFFS * 3), 3);
   const size = new BufferAttribute(new Float32Array(PUFFS), 1);

@@ -51,6 +51,7 @@
         </div>
         <i class="timer"></i>
       </footer>
+      <button class="action" id="execute" data-action="execute" hidden>Execute Dealer</button>
 
       <section id="me">
         <div id="hands"></div>
@@ -91,6 +92,10 @@
       </div>
     </header>
   </div>
-  <script type="module" src="./main.js"></script>
+  <nav id="games" aria-label="Pick a game" hidden>
+    <button id="play-blackjack">Banana Blackjack<small>One table, up to six horses</small></button>
+    <a id="play-horse-games" rel="noreferrer">Horse Games<small>Big air on a snowboard</small></a>
+  </nav>
+  <script type="module" src="./launcher.js"></script>
 </body>
 </html>

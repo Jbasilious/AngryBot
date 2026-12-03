@@ -2,9 +2,12 @@
 // soft fill for the light bounced round the room. The lamps, signs and machines round the walls bring
 // their own (room.js).
 
-import { HemisphereLight, SpotLight } from 'three';
+import { Color, HemisphereLight, SpotLight } from 'three';
 import { TABLE } from './layout.js';
 
+const FIRE = new Color('#ff5a14');
+
+// Returns `firelight(k)`, which has something burning light the room as well, from 0 to 1.
 export function addLights(scene) {
   // Thrown from well above the lamp's shade, so the table is evenly lit edge to edge.
   const lamp = new SpotLight('#ffdcb2', 230, 0, 0.62, 0.85);
@@ -19,4 +22,10 @@ export function addLights(scene) {
 
   const bounce = new HemisphereLight('#d6b89c', '#8c5f3e', 1.5);
   scene.add(lamp, lamp.target, bounce);
+
+  const still = { color: bounce.color.clone(), intensity: bounce.intensity };
+  return (k) => {
+    bounce.color.copy(still.color).lerp(FIRE, Math.min(1, k));
+    bounce.intensity = still.intensity * (1 + 3 * k);
+  };
 }

@@ -4,10 +4,12 @@
 import { GESTURE_SECONDS } from './tuning.js';
 import { settings } from './settings.js';
 import { onCue } from './scene/cues.js';
-import { FLIP_HEAVE, OUTBURSTS, TANTRUM_SLAMS } from './scene/gestures.js';
+import { FLIP_HEAVE, OUTBURSTS, SUMMON, TANTRUM_SLAMS } from './scene/gestures.js';
 import { SNORT_AT } from './scene/gestures/ketamine.js';
 import * as brawl from './sound/brawl.js';
+import * as execution from './sound/execution.js';
 import * as foley from './sound/foley.js';
+import * as missile from './sound/missile.js';
 import * as music from './sound/music.js';
 import * as scatter from './sound/scatter.js';
 import * as voice from './sound/voice.js';
@@ -80,9 +82,43 @@ const MIX = {
   winded: { level: 0.9, most: 2 },
   cutOffWhinny: { level: 0.5, most: 1 },
   startle: { level: 0.5, most: 2 },
+  dealerPanic: { level: 1.3, most: 1 },
+  gunOut: { level: 0.4, most: 1 },
+  gunCock: { level: 0.5, most: 1 },
+  gunshot: { level: 1.1, most: 1 },
+  bulletHit: { level: 0.8, most: 1 },
+  blowSmoke: { level: 0.8, most: 1 },
+  katanaGrip: { level: 0.4, most: 1 },
+  slash: { level: 0.7, most: 1 },
+  sheathe: { level: 1.1, most: 1 },
+  sheatheClick: { level: 0.6, most: 1 },
+  spurt: { level: 0.8, most: 1 },
+  bananaCharge: { level: 0.45, most: 1 },
+  sonicBoom: { level: 1.1, most: 1 },
+  pierce: { level: 0.9, most: 1 },
+  bananaInWall: { level: 0.8, most: 1 },
+  meteorCall: { level: 0.7, most: 1 },
+  meteorCeiling: { level: 0.7, most: 1 },
+  meteorHit: { level: 1.2, most: 1 },
+  micRise: { level: 0.5, most: 1 },
+  micBump: { level: 0.7, most: 1 },
+  shotgunBlast: { level: 1.2, most: 1 },
+  geyser: { level: 0.6, most: 1 },
+  micSink: { level: 0.5, most: 1 },
+  whistle: { level: 0.35, most: 1 },
+  jerryComing: { level: 0.6, most: 1 },
+  windowSmash: { level: 0.6, most: 1 },
+  jerryHit: { level: 1.1, most: 1 },
+  skiInWall: { level: 0.6, most: 1 },
+  trapdoorCreak: { level: 1.2, most: 1 },
+  trapdoorOpen: { level: 0.6, most: 1 },
+  fallIn: { level: 0.55, most: 1 },
+  landIn: { level: 0.8, most: 1 },
+  trapdoorShut: { level: 0.45, most: 1 },
+  poof: { level: 0.35, most: 2 },
 };
 
-const SOUNDS = { ...brawl, ...foley, ...music, ...scatter, ...voice };
+const SOUNDS = { ...brawl, ...execution, ...foley, ...missile, ...music, ...scatter, ...voice };
 
 // What each gesture sounds like: [when, from 0 to 1 through the gesture, sound, its detail].
 // The table being hit in a fury is the `slam` cue's, and `deal` and `flip` are the cards' own cues.
@@ -138,6 +174,11 @@ const GESTURE_SOUNDS = {
   beaten: [[0.02, 'cutOffWhinny']],
   recoil: [[0.03, 'startle'], [0.1, 'chairScrape', 0.2]],
   wince: [[0.1, 'sniff', 0.4]],
+  summon: [[0.03, 'snort', 1], [SUMMON.falling - 0.04, 'bellow']],
+  doomed: [[0.2, 'whimper'], [0.5, 'whimper']],
+  introduce: [[0.06, 'nicker'], [0.72, 'snort', 0.8]],
+  micCheck: [[0.28, 'whimper'], [0.62, 'whimper']],
+  dropIn: [[0.62, 'snort', 0.6], [0.85, 'huff']],
   dustOff: [[0.2, 'hoofClap', 1], [0.28, 'hoofClap', 0.85], [0.36, 'hoofClap', 0.9], [0.46, 'hoofClap', 0.6], [0.7, 'huff']],
 };
 

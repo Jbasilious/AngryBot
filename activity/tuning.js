@@ -38,6 +38,9 @@ export const CAMERA = {
   punchRoll: 0.15,          // radians of roll per unit of punch strength
   punchRate: 38,            // radians a second the bounce swings at
   punchFade: 7,             // how quickly the bounce dies away
+  // A scene being filmed.
+  filmAspect: 1.5,          // the shape of window its shots are framed for, wide over tall
+  widestLens: 84,           // degrees a narrower one may open the lens to
 };
 
 export const DEAL = {
@@ -99,7 +102,7 @@ export const OUTBURST = {
   gasps: 1,
 };
 
-// A horse that has lost five times running going for the dealer. Speeds in metres a second.
+// A horse that has lost too often in a row going for the dealer. Speeds in metres a second.
 export const BRAWL = {
   rise: 0.45,               // up out of the chair, which goes over backward behind it
   heaveTilt: 0.5,           // radians the table has tipped on its far side by the time it leaves the hooves
@@ -129,6 +132,89 @@ export const BRAWL = {
   getUp: 1.2,               // the dealer hauling itself and its chair upright
   dazed: 25,                // and dealing like that
   rightChair: 0.7,          // the horse back from the fight standing its chair up
+};
+
+// A horse killing the dealer, and the next one dropping in. Speeds in metres a second.
+export const EXECUTION = {
+  dim: 0.62,                // how bright the room is while it happens
+  dimming: 0.6,
+  slowest: 0.05,            // the room's pace while something deadly is in the air
+  bulletSpeed: 34,
+  bananaSpeed: 30,
+  holeRadius: 0.15,
+  flankX: 2.5,              // a horse with a katana starts this far to its own side of the dealer, and ends as far past
+  behind: -2.72,            // how far up the room it goes by behind the dealer's chair
+  stalkSpeed: 4,
+  dropHeight: 4,            // metres over the chair the next dealer starts falling from
+  landingShake: 0.5,
+  knockedOut: 0.8,          // seconds the body takes to tumble out from under the next dealer
+  bodyX: 2.9,               // where it ends up, on the far side from whoever killed the last one
+  bodyZ: -2.7,
+  bodyStays: 14,            // seconds before it goes up in smoke
+  glideHome: 1.3,           // the camera going back to the player's own view
+};
+
+// A meteor called down on the dealer. Metres, and seconds of the room's own time.
+export const METEOR = {
+  radius: 0.62,
+  speed: 26,
+  through: [1.3, 1.3],      // where it comes through the ceiling: this far to the side, and down the room. Clear of the lamp
+  breaks: 0.8,              // how far round there the boards go with it
+  from: 2.8,                // it appears this many times as far off again as that is from the dealer
+  slowed: 0.25,             // the room's pace while it is between the ceiling and the dealer
+  shake: 0.9,               // at the dealer; on the way, the room shakes up to `rumble`
+  rumble: 0.09,
+  aftermath: 1.5,           // before the trapdoor opens for the next dealer
+  burns: 6,                 // seconds the floor glows where it hit
+};
+
+// A skier, down the mountain, in through the window and into the dealer. Metres and seconds.
+export const MISSILE = {
+  size: 1.15,
+  height: 1.95,             // of his middle over the floor, laid out over his skis
+  from: 118,                // how far up the mountain he is first seen
+  speed: 42,
+  admired: 0.7,             // before the camera starts round him
+  moonlit: 1.25,            // how bright it is outside
+  shake: 1,                 // at the dealer; `smash` is the window
+  smash: 0.45,
+  drops: 1100,              // of blood
+  aftermath: 0.75,          // from his head coming down on the table to the trapdoor opening
+  draught: 17.5,            // before the window is whole again
+};
+
+// A shotgun on a microphone stand, up out of the floor under the dealer's chin.
+export const MICROPHONE = {
+  at: -0.83,                // how far up the room the stand comes up, between the dealer's knees and the table
+  muzzle: 2.38,             // metres over the floor, all the way up
+  shake: 0.9,
+  drops: 1300,              // of blood in the blast itself
+  geyser: { seconds: 5.5, drops: 1300, speed: 8.5 }, // and out of the neck after it: how long, how many a second, how fast
+  aftermath: 1.9,           // seconds from the shot to the trapdoor
+  drenched: 24,             // seconds before the horses round the table have dried off
+};
+
+// What an execution sends flying, in seconds.
+export const RUBBLE = {
+  glows: 3,                 // what comes out of a fire stays hot
+  lies: 13,                 // before it is gone
+  liesOnTable: 3,           // and on the table, where the next cards go
+};
+
+export const TRAPDOOR = {
+  creak: 0.55,
+  open: 1.4,
+  close: 0.4,
+  glow: 0.3,                // how strong the light pouring down through it is
+};
+
+// Blood.
+export const GORE = {
+  leavesStain: 0.6,         // the chance a drop leaves a stain where it lands
+  dries: 45,                // seconds a stain lasts, on the floor or a wall
+  driesOnTable: 14,         // and on the table, where there are cards to be read
+  fades: 4,
+  flooded: 20,              // seconds a pool on the floor takes to start drying up
 };
 
 // The dealer keeps its hooves busy between rounds and while a player takes their time.
@@ -216,6 +302,7 @@ export const GESTURE_SECONDS = {
   checkCards: 2.6, yawn: 2.6, crackNeck: 1.8, hatShake: 2.2, swatFly: 2.4, countBananas: 2.8, nodOff: 3.4, smoke: 9, checkWatch: 1.8,
   flipTable: 1.7, pummel: 5, beaten: 5, dustOff: 2.2, recoil: 1.8, wince: 0.5,
   flipOff: 2.6, throwBanana: 0.6, bump: 2.8,
+  gunDown: 7, stalk: 6, iai: 5, pitch: 4.2, summon: 4.6, doomed: 2.4, introduce: 2.6, micCheck: 2.1, whistle: 2.4, shotDead: 1.7, beheaded: 2.8, holed: 3.2, dropIn: 1.7,
 };
 
 export const INPUT = {
@@ -231,3 +318,6 @@ export const PEEK = { reach: 70, seconds: 3, tapSlop: 10 };
 // The server's countdowns, which the draining bars follow.
 export const BET_SECONDS = 10;
 export const TURN_SECONDS = 20;
+
+// How many rounds in a row the server has a player lose before they may have the dealer executed.
+export const LOSSES_TO_EXECUTE = 3;

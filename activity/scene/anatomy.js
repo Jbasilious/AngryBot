@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildEyes } from './eyes.js';
 import { createFinger } from './finger.js';
 import { earGeometry, eyeAt, glossGeometry, headGeometry, neckGeometry } from './head.js';
-import { hide } from './hide.js';
+import { createHide } from './hide.js';
 import { foreFootGeometry, forearmGeometry, shinGeometry, thighGeometry, upperArmGeometry } from './legs.js';
 import { createPowder } from './powder.js';
 import {
@@ -15,7 +15,7 @@ import {
 import { createSmoke, createSpliff } from './smoke.js';
 import { TAIL_HAIR, tailGeometry, torsoGeometry } from './trunk.js';
 
-export { DEALER_LOOK, PLAYER_LOOKS } from './coats.js';
+export { DEALER_LOOKS, PLAYER_LOOKS } from './coats.js';
 export { HIP, POLL } from './skeleton.js';
 
 const HAT_SIZE = 1.2;
@@ -26,16 +26,24 @@ const SPLIFF_GRIP = { at: [0.078, -0.096, 0.519], turn: [-0.587, -0.512, 1.426] 
 const FINGER_ROOT = [0.01, -0.07, 0.47];
 // Where a bump of ketamine is heaped on it, on the back of the pastern.
 const POWDER_AT = [0.005, -0.01, 0.36];
+// Where a weapon is held in it.
+const GRIP = [0.01, -0.09, 0.46];
 
 const gloss = new MeshStandardMaterial({ color: '#0b0908', roughness: 0.1 });
 
 export function buildRig(root, look, hat) {
+  const hide = createHide();
+  const joint = (parent, at, parentAt, geometry) => {
+    const pivot = jointAt(parent, at, parentAt);
+    if (geometry) hang(pivot, geometry, hide);
+    return pivot;
+  };
   const body = joint(root, HIP, [0, 0, 0]);
-  const torso = hang(body, torsoGeometry(look));
+  const torso = hang(body, torsoGeometry(look), hide);
   const neck = joint(body, NECK, HIP, neckGeometry(look));
   const head = joint(neck, POLL, NECK);
   const eyes = buildEyes(head, look, eyeAt, hide);
-  hang(head, mergeGeometries([headGeometry(look), eyes.skin]));
+  hang(head, mergeGeometries([headGeometry(look), eyes.skin]), hide);
   hang(head, glossGeometry(), gloss);
 
   const ears = [];
@@ -57,8 +65,8 @@ export function buildRig(root, look, hat) {
   const tailEnd = joint(tailMiddle, TAIL_END, TAIL_MIDDLE, tailGeometry(look, TAIL_END, TAIL_HAIR.end));
 
   const rig = {
-    body, torso, neck, head, ears, hat: hatRide, tail: [tailRoot, tailMiddle, tailEnd],
-    shoulders: [], elbows: [], knees: [], hips: [], shins: [],
+    hide, body, torso, neck, head, ears, hat: hatRide, tail: [tailRoot, tailMiddle, tailEnd],
+    shoulders: [], elbows: [], knees: [], hips: [], shins: [], held: new Group(),
     eyes, spliff: createSpliff(), finger: createFinger(), powder: createPowder(), smoke: createSmoke(root), mouth: new Vector3(0, -0.53, 0.3),
   };
   for (const side of [1, -1]) {
@@ -86,19 +94,20 @@ export function buildRig(root, look, hat) {
   rig.knees[1].add(rig.finger);
   rig.powder.position.set(...POWDER_AT);
   rig.knees[1].add(rig.powder);
+  rig.held.position.set(...GRIP);
+  rig.knees[1].add(rig.held);
   return rig;
 }
 
 // A joint is an empty group at `at`, placed relative to its parent joint at `parentAt`.
-function joint(parent, at, parentAt, geometry) {
+function jointAt(parent, at, parentAt) {
   const pivot = new Group();
   pivot.position.set(at[0] - parentAt[0], at[1] - parentAt[1], at[2] - parentAt[2]);
   parent.add(pivot);
-  if (geometry) hang(pivot, geometry);
   return pivot;
 }
 
-function hang(pivot, geometry, material = hide) {
+function hang(pivot, geometry, material) {
   const mesh = new Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
   pivot.add(mesh);

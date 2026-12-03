@@ -37,7 +37,7 @@ export function renderControls() {
   $('#tray').dataset.mode = seat ? trayMode() : 'none';
   $('#app').classList.toggle('counting', state?.phase === 'BETTING' && state.deadline > 0);
   if (!seat) return;
-  for (const button of $$('#tray [data-action], #emotes [data-action=emote], [data-action=leave]')) {
+  for (const button of $$('#dock [data-action], #emotes [data-action=emote], [data-action=leave]')) {
     const inert = !canSend(intentOf(button));
     button.setAttribute('aria-disabled', String(inert));
     button.tabIndex = inert ? -1 : 0;

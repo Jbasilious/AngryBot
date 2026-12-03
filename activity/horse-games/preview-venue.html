@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>Horse Games: the venue</title>
+<style>
+  html, body, #app { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; font: 12px sans-serif; background: rgba(0, 0, 0, 0.55); }
+  #bar button { font: inherit; padding: 2px 6px; }
+  #bar label { color: #fff; display: flex; align-items: center; gap: 4px; }
+</style>
+<div id="app"><canvas></canvas></div>
+<div id="bar"></div>
+<script type="module">
+  // The venue on its own: ?low forces the cheaper quality, ?at=x,y,z&to=x,y,z sets the view, window.look([x, y, z], [x, y, z])
+  // moves it, and the buttons play every method of the venue. window.fly() rides the rider's path; window.report() counts.
+  import '@fontsource/barlow-condensed/700.css';
+  import { Vector3 } from 'three';
+  import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+  import { COURSE, GATES, ground, kickerHeight, surface } from './course.js';
+  import { createSnow } from './scene/snow.js';
+  import { createStage } from './scene/stage.js';
+  import { createTrees } from './scene/trees.js';
+  import { createVenue } from './scene/venue.js';
+
+  const query = new URLSearchParams(location.search);
+  const canvas = document.querySelector('canvas');
+  const stage = createStage(canvas);
+  if (query.has('low')) stage.quality = 'low';
+  stage.scene.add(...createSnow(stage.quality), createTrees(stage.quality));
+  const started = performance.now();
+  const venue = createVenue(stage);
+  window.buildMs = performance.now() - started;
+  const controls = new OrbitControls(stage.camera, canvas);
+  const point = (name, fallback) => (query.get(name) ?? fallback).split(',').map(Number);
+  const rider = new Vector3(0, 0, 0);
+  let flight = null;
+
+  window.look = (at, to) => {
+    flight = null;
+    controls.enabled = true;
+    stage.camera.position.set(...at);
+    controls.target.set(...to);
+    controls.update();
+  };
+  window.stage = stage;
+  window.venue = venue;
+  window.report = () => ({ ...stage.renderer.info.render, build: window.buildMs, quality: stage.quality });
+
+  const LIP = COURSE.lip;
+  const lipAt = new Vector3(0, kickerHeight(LIP), LIP);
+  const LAUNCH = { speed: 41, angle: (28 * Math.PI) / 180, gravity: 12.5 };
+
+  function riderAt(t) {
+    const run = 36;
+    const runIn = LIP / run;
+    if (t < runIn) return rider.set(0, surface(0, t * run), t * run);
+    const air = t - runIn;
+    const vz = LAUNCH.speed * Math.cos(LAUNCH.angle);
+    const vy = LAUNCH.speed * Math.sin(LAUNCH.angle);
+    const y = lipAt.y + vy * air - 0.5 * LAUNCH.gravity * air * air;
+    const z = LIP + vz * air;
+    if (y > surface(0, z) + 0.3) return rider.set(0, y, z);
+    const landed = Math.min(z, 930);
+    return rider.set(0, surface(0, landed), landed);
+  }
+
+  window.fly = (rate = 1) => {
+    flight = { clock: 0, rate, fired: new Set() };
+    controls.enabled = false;
+    venue.reset();
+    venue.excite(0.15);
+  };
+
+  function fliesThrough() {
+    const { clock, fired } = flight;
+    GATES.forEach(({ z }, i) => {
+      if (!fired.has(`g${i}`) && rider.z > z) {
+        fired.add(`g${i}`);
+        venue.gate(i, i !== 2);
+      }
+    });
+    const lipTime = LIP / 36;
+    if (!fired.has('launch') && clock > lipTime) {
+      fired.add('launch');
+      venue.launch(1);
+      venue.excite(0.8);
+    }
+    if (!fired.has('land') && clock > lipTime + 4.6) {
+      fired.add('land');
+      venue.cheer(1);
+      venue.excite(0.6);
+      venue.show({ title: 'BACKSIDE', big: 'TRIPLE CORK 1440', small: '24,680 POINTS' });
+    }
+    if (!fired.has('works') && clock > lipTime + 7) {
+      fired.add('works');
+      venue.fireworks();
+    }
+  }
+
+  const chase = new Vector3();
+  const ahead = new Vector3();
+  function followRider(dt) {
+    flight.clock += dt * flight.rate;
+    ahead.copy(riderAt(flight.clock + 0.6));
+    riderAt(flight.clock);
+    fliesThrough();
+    const inAir = flight.clock > LIP / 36 && flight.clock < LIP / 36 + 5;
+    stage.camera.position.copy(chase.copy(rider).add(new Vector3(0, 2.6, inAir ? -22 : -13)));
+    stage.camera.lookAt(ahead.x, ahead.y + 1, ahead.z);
+  }
+
+  const on = (x, z, up) => [x, ground(x, z) + up, z];
+  const views = {
+    start: () => [[0, 2.6, -13], [0, 0, 60]],
+    gate: () => [[0, surface(0, 30) + 3, 22], [0, surface(0, 150), 150]],
+    runIn: () => [[0, surface(0, 150) + 3, 140], [0, surface(0, 260) + 10, 260]],
+    lip: () => [[0, kickerHeight(LIP) + 2.6, LIP - 14], [0, kickerHeight(LIP) - 40, LIP + 100]],
+    lipFront: () => [on(-35, 405, 6), [0, kickerHeight(LIP) - 16, LIP]],
+    air: () => [[0, kickerHeight(LIP) + 25, LIP + 60], [0, -330, 600]],
+    landing: () => [[0, surface(0, 555) + 5, 545], [0, surface(0, 900) + 10, 900]],
+    finish: () => [[0, surface(0, 870) + 3, 880], [0, -350, 560]],
+    stadium: () => [[0, surface(0, 860) + 4, 870], [0, surface(0, 860) + 8, 990]],
+    crowd: () => [on(-27, 560, 3), on(-55, 575, 2)],
+    screens: () => [[0, surface(0, 700) + 5, 700], on(62, 868, 14)],
+    blimp: () => [[0, surface(0, 800) + 4, 800], [0, -330, 780]],
+  };
+  window.view = (name) => window.look(...views[name]());
+
+  const bar = document.querySelector('#bar');
+  const button = (label, run) => {
+    const element = Object.assign(document.createElement('button'), { textContent: label, onclick: run });
+    bar.append(element);
+  };
+  Object.keys(views).forEach((name) => button(name, () => window.view(name)));
+  button('fly', () => window.fly());
+  button('cheer .5', () => venue.cheer(0.5));
+  button('cheer 1', () => venue.cheer(1));
+  GATES.forEach((_, i) => button(`gate ${i} ok`, () => venue.gate(i, true)));
+  button('gate 1 miss', () => venue.gate(1, false));
+  button('launch', () => venue.launch(1));
+  button('fireworks', () => venue.fireworks());
+  button('reset', () => venue.reset());
+  button('show', () => venue.show({ title: 'FRONTSIDE', big: 'BACKSIDE TRIPLE CORK 1440', small: '24,680' }));
+  const slider = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.05, value: 0.15 });
+  slider.oninput = () => venue.excite(Number(slider.value));
+  const label = document.createElement('label');
+  label.append('excite', slider);
+  bar.append(label);
+
+  if (query.has('at')) look(point('at', ''), point('to', ''));
+  else window.view('start');
+  window.hideBar = () => bar.remove();
+
+  let last = performance.now();
+  stage.renderer.setAnimationLoop((now) => {
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    if (flight) {
+      followRider(dt);
+      stage.lightAround(rider);
+    } else {
+      controls.update();
+      stage.lightAround(controls.target);
+      rider.copy(controls.target);
+    }
+    venue.update(now / 1000, dt, rider);
+    stage.render(dt);
+  });
+</script>
+</html>

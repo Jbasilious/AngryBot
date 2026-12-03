@@ -9,7 +9,7 @@ import { pinLabels, setUpLabels } from './labels.js';
 import { setUpPicking } from './picking.js';
 import { createGame } from './scene/game.js';
 import { cue } from './scene/cues.js';
-import { mySeat, mySeatIndex, session } from './session.js';
+import { mySeat, mySeatIndex, owedExecution, session } from './session.js';
 import { toggleHats } from './hatMenu.js';
 import { setUpSettings, toggleMute, toggleSettings } from './settingsMenu.js';
 import './sound.js';
@@ -36,7 +36,7 @@ new ResizeObserver(() => {
   game.reserveBottom(dock.offsetParent ? innerHeight - dock.getBoundingClientRect().top : 0);
 }).observe($('#dock'));
 
-game.everyFrame.push(rollBalance, showRecenter, (time) => showTrip(game.numbness(mySeatIndex()), time));
+game.everyFrame.push(rollBalance, showRecenter, showExecute, (time) => showTrip(game.numbness(mySeatIndex()), time));
 setUpLabels(game, $('#room'));
 setUpPicking(game, $('#room'));
 buildChips();
@@ -62,6 +62,9 @@ function handle(msg) {
     case 'emote':
       game.emote(msg.seat, msg.action, msg.banana);
       break;
+    case 'execute':
+      game.execute(msg.seat);
+      break;
     case 'pickedUp':
       game.pickUp(msg.seat, msg.banana);
       break;
@@ -86,7 +89,9 @@ function render() {
   game.sync(session.state);
 }
 
+let shown = null; // the table as the room last showed it
 function showTable(table) {
+  shown = table;
   showMyHand(table);
   pinLabels(table);
   tick();
@@ -103,6 +108,11 @@ function showRecenter() {
   if (Boolean(game.viewMoved) === recenterShown) return;
   recenterShown = Boolean(game.viewMoved);
   $('[data-action=recenter]').hidden = !recenterShown;
+}
+
+// Offered once the room has shown the loss that earns it, and to nobody while a dealer is already being killed.
+function showExecute() {
+  $('#execute').hidden = game.executing || !owedExecution() || !owedExecution(shown);
 }
 
 // ---------------------------------------------------------------- wordless states
