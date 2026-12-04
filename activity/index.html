@@ -78,6 +78,8 @@
       </div>
     </nav>
 
+    <nav id="execute" aria-label="Execute the dealer" hidden></nav>
+
     <header id="top">
       <button class="corner" data-action="recenter" aria-label="Recenter view" hidden><svg class="icon"><use href="#recenter" /></svg></button>
       <button class="corner" data-action="leave" aria-label="Leave seat"><svg class="icon"><use href="#leave" /></svg></button>
@@ -92,6 +94,10 @@
     </header>
   </div>
   <div id="alert" hidden>BONER ALERT</div>
-  <script type="module" src="./main.js"></script>
+  <nav id="games" aria-label="Pick a game" hidden>
+    <button id="play-blackjack">Banana Blackjack<small>One table, up to six horses</small></button>
+    <a id="play-horse-games" rel="noreferrer">Horse Games<small>Big air on a snowboard</small></a>
+  </nav>
+  <script type="module" src="./launcher.js"></script>
 </body>
 </html>

@@ -55,3 +55,36 @@ game at `http://localhost:3001/?name=Alice`. Never set dev mode on the real bot.
 two cards · split once (split aces get one card each) · 30 seconds per turn, then you auto-stand · table limit
 `BLACKJACK_MAX_BET` (default 1000) per hand. Chips leave your wallet as you place them and winnings land at the end of
 the hand. If the bot shuts down mid-hand, every bet on the table is refunded.
+
+# Horse Games: Big Air
+A horse on a snowboard goes off a kicker that is far too big. Land something, or crash and run up a vet bill: the horse
+goes limp and takes jerries, stacks of Malört and portable toilets with it. One player, nothing to do with bananas; the
+best jump and the worst bill are kept in the browser.
+
+It is in `activity/horse-games/` and is served with blackjack, as the same Activity. Opened from Discord's App Launcher,
+the Activity first asks which game to play. `<horsegames` posts a button that goes straight to this one.
+
+To try it without Discord or the game server:
+
+```
+cd activity
+npm install
+npm run horse-games
+```
+
+| | Keyboard | Phone |
+|---|---|---|
+| Steer, tuck; flip and spin in the air | Arrows or WASD | Left thumb |
+| Pop: hold on the kicker, let go at the lip | Space | Big button |
+| Grab: hold in the air, with a direction | Space | Big button |
+| Roll in the air | Q / E | Roll buttons |
+| Go limp | X | Bail |
+| Bounce while tumbling | Space | Big button |
+| Start again, which never happens by itself | Enter | Again, once it is over |
+| Inject fent, smoke a J, shoot Malört, twist it | 1, 2, 3, 4 | Top right |
+| Mute, leave | M, Esc | Top right |
+
+Fent folds the horse in half for about half a minute, and joints make it droop, the second one further. Both wear off by
+themselves and last from one run into the next. None of the four changes how it rides or what a jump scores.
+
+`npm test` in `activity/` checks the riding, the crashing and the scoring.

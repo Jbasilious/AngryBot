@@ -1,5 +1,7 @@
 // What this client knows of the table and of me, and what I may do at it right now.
 
+import { LOSSES_TO_EXECUTE } from './tuning.js';
+
 export const CHIPS = [1, 5, 25, 100, 500];
 
 export const session = {
@@ -21,6 +23,10 @@ export function mySeat(table = session.state) {
 
 export function myBalance(table = session.state) {
   return mySeat(table)?.balance ?? session.me?.balance ?? 0;
+}
+
+export function owedExecution(table = session.state) {
+  return mySeat(table)?.losses >= LOSSES_TO_EXECUTE;
 }
 
 // The hand I am playing now, if it is my turn.
@@ -46,6 +52,7 @@ export function canSend(intent) {
     case 'stand': return Boolean(hand);
     case 'double': return Boolean(hand) && hand.cards.length === 2 && seat.balance >= hand.bet;
     case 'split': return Boolean(hand) && seat.hands.length === 1 && hand.canSplit && seat.balance >= hand.bet;
+    case 'execute': return betting && owedExecution();
     case 'leave': return !seat.leaving;
     case 'emote': return intent.action !== 'banana' || seat.balance >= 1;
     case 'hat':

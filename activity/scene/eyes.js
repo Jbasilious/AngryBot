@@ -3,7 +3,7 @@
 // red and lights up their veins.
 
 import {
-  AdditiveBlending, CanvasTexture, Group, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, SRGBColorSpace,
+  AdditiveBlending, CanvasTexture, ConeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, SRGBColorSpace,
   SphereGeometry, TorusGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -31,6 +31,7 @@ const ALONG = new Vector3(0, -0.866, 0.5);
 const OUT = new Vector3(0, 0.5, 0.866);
 const ACROSS = new Vector3(1, 0, 0);
 
+const optic = new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.25 });
 let textures = null;
 
 // Hangs both eyes on `head` (whose origin is the poll) centred on `at(side)`, a point in the head's own space:
@@ -83,6 +84,15 @@ export function buildEyes(head, look, at, hide) {
   haze.visible = false;
   head.add(glow, haze);
   return { lids, material, glow, haze, skin: mergeGeometries(skin) };
+}
+
+// One eye on its own, in the `material` of the head it came out of, looking along +Z and trailing what held it in.
+export function createEyeball(material) {
+  const nerve = painted(new ConeGeometry(RADIUS * 0.4, RADIUS * 4, 8).rotateX(-Math.PI / 2).translate(0, 0, -RADIUS * 2.6), '#a3282c');
+  const eyeball = new Group();
+  eyeball.add(new Mesh(new SphereGeometry(RADIUS, 24, 16).rotateX(Math.PI / 2), material), new Mesh(nerve, optic));
+  for (const part of eyeball.children) part.castShadow = true;
+  return eyeball;
 }
 
 // How shut the lids are, 0 to 1, and how high the horse is, 0 to 1.

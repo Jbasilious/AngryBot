@@ -1,6 +1,6 @@
 // The threadbare rug under the table: a fringed medallion carpet, worn pale where the chairs scrape.
 
-import { MeshStandardMaterial, PlaneGeometry } from 'three';
+import { Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { DEALER, REACH, SEATS, seatPoint } from './layout.js';
 import { diamond, oval, softSpot } from './paint.js';
 import { seededRandom } from './random.js';
@@ -10,11 +10,19 @@ const INNER_BORDER = 0.66; // where the field starts, in from the rug's edge
 const VINE_BAND = 0.33;    // the middle of the outer border, where the vine runs
 const COLOURS = { field: '#521916', navy: '#191d30', ochre: '#80602f', ivory: '#a39579', rust: '#6c2a1c' };
 
+// Returns `cut(from, to)`, a piece of it between two corners of { x, z }, with what is woven into it there.
 export function addRug(kit) {
   const width = RUG.width + RUG.fringe * 2;
   const map = kit.texture(1024, Math.round((1024 * RUG.depth) / width), paintRug);
   const material = new MeshStandardMaterial({ map, roughness: 0.95, alphaTest: 0.5 });
-  kit.add(material, new PlaneGeometry(width, RUG.depth).rotateX(-Math.PI / 2).translate(0, 0.006, RUG.z));
+  const lying = (geometry, x, z) => geometry.rotateX(-Math.PI / 2).translate(x, 0.006, z);
+  kit.add(material, lying(new PlaneGeometry(width, RUG.depth), 0, RUG.z));
+  return (from, to) => {
+    const geometry = lying(new PlaneGeometry(to.x - from.x, to.z - from.z), (from.x + to.x) / 2, (from.z + to.z) / 2);
+    const { position, uv } = geometry.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.5 + position.getX(i) / width, 0.5 - (position.getZ(i) - RUG.z) / RUG.depth);
+    return new Mesh(geometry, material);
+  };
 }
 
 // Painted in metres, the fringe included; the rug's own top left corner is the origin once the fringe is done.

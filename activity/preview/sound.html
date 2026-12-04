@@ -34,6 +34,15 @@
     ['slam', 0.4], ['slam', 0.7], ['slam', 1], ['scatter'], ['chairScrape'], ['chairFall'], ['step'], ['thud'],
     ['push'], ['win'], ['bigWin'], ['blackjack'], ['loss'], ['bigLoss'], ['broke'], ['press'], ['refuse'],
     ['tableFlip'], ['tableCrash'], ['blow', 0.3], ['blow', 0.6], ['blow', 1], ['tableSet'],
+    ['dealerPanic'], ['gunOut'], ['gunCock'], ['gunshot'], ['bulletHit'], ['blowSmoke'],
+    ['katanaGrip'], ['slash'], ['sheathe'], ['sheatheClick'], ['spurt'],
+    ['bananaCharge'], ['sonicBoom'], ['pierce'], ['bananaInWall'],
+    ['meteorCall'], ['meteorCeiling'], ['meteorHit'],
+    ['micRise'], ['micBump'], ['shotgunBlast'], ['geyser'], ['micSink'],
+    ['whistle'], ['jerryComing'], ['windowSmash'], ['jerryHit'], ['skiInWall'],
+    ['stamp'], ['hatchOpen'], ['fallDown', 1], ['splash'], ['melting', 2.3], ['reducing', 1], ['vatTips'], ['pouring', 1.2], ['hatchShut'], ['matchStrike'], ['candleLit'], ['jarDown'],
+    ['phoneOut'], ['phoneDial', 0.2], ['phoneRing'], ['phoneAnswered'], ['orderGiven'], ['satelliteCharge', 1.6], ['laserFire'], ['laserStrike', 1.25], ['phoneShut'],
+    ['trapdoorCreak'], ['trapdoorOpen'], ['fallIn'], ['landIn'], ['trapdoorShut'], ['poof'],
   ];
   const label = ([name, detail]) => (detail === undefined ? name : `${name} ${detail}`);
 
@@ -72,7 +81,7 @@
     for (let i = 0; i < 6; i++) setTimeout(() => cue('step'), i * 125);
   });
 
-  // The dealer has won five times running. The loser's chair goes over, the table is heaved at the back wall with
+  // The dealer has won once too often. The loser's chair goes over, the table is heaved at the back wall with
   // everything on it, the table watches, the loser charges four metres and beats the dealer out of its chair,
   // dusts its hooves, the table laughs, and the table is set back on its feet.
   const ONLOOKERS = 5;
