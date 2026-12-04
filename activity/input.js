@@ -72,6 +72,7 @@ export function intentOf(button) {
   if (action === 'sit') return { type: 'sit', seat: Number(seat) };
   if (action === 'emote') return { type: 'emote', action: button.dataset.emote };
   if (action === 'hat') return { type: 'hat', hat: Number(button.dataset.hat) };
+  if (action === 'execute') return { type: 'execute', way: button.dataset.way };
   return { type: action };
 }
 

@@ -50,7 +50,7 @@ export function createRoom(renderer) {
   const kit = createKit(renderer.capabilities.getMaxAnisotropy());
   const group = new Group();
   addFloor(kit);
-  addRug(kit);
+  const cutRug = addRug(kit);
   addWalls(kit);
   addPatches(kit);
   addCeilingBoards(kit);
@@ -75,7 +75,7 @@ export function createRoom(renderer) {
     flicker(seconds);
     snowfall(seconds);
   };
-  return { group, trapdoor, pane, update, dispose: () => dispose(group) };
+  return { group, trapdoor, pane, cutRug, update, dispose: () => dispose(group) };
 }
 
 function dispose(group) {

@@ -7,7 +7,8 @@ import { TABLE } from './layout.js';
 
 const FIRE = new Color('#ff5a14');
 
-// Returns `firelight(k)`, which has something burning light the room as well, from 0 to 1.
+// Returns `firelight(k, colour)`, which has something burning light the room as well, from 0 to 1: a fire, unless it is told
+// what colour.
 export function addLights(scene) {
   // Thrown from well above the lamp's shade, so the table is evenly lit edge to edge.
   const lamp = new SpotLight('#ffdcb2', 230, 0, 0.62, 0.85);
@@ -24,8 +25,8 @@ export function addLights(scene) {
   scene.add(lamp, lamp.target, bounce);
 
   const still = { color: bounce.color.clone(), intensity: bounce.intensity };
-  return (k) => {
-    bounce.color.copy(still.color).lerp(FIRE, Math.min(1, k));
+  return (k, colour = FIRE) => {
+    bounce.color.copy(still.color).lerp(colour, Math.min(1, k));
     bounce.intensity = still.intensity * (1 + 3 * k);
   };
 }

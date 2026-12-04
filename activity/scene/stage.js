@@ -115,6 +115,10 @@ export function createStage(canvas) {
     set firelight(amount) {
       firelight(amount);
     },
+    // The same of something that burns another colour.
+    glare(amount, colour) {
+      firelight(amount, colour);
+    },
     // Films the room in a shot of its own, and goes back to the player's view; see camera.js.
     film: view.film,
     endFilm: view.endFilm,

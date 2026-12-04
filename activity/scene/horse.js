@@ -4,7 +4,7 @@
 
 import { Group, MathUtils, Vector3 } from 'three';
 import { FIDGET, GESTURE_SECONDS, HAZE, KETAMINE, POSE } from '../tuning.js';
-import { DEALER_LOOKS, HIP, PLAYER_LOOKS, POLL, buildRig } from './anatomy.js';
+import { DEALER_LOOKS, HIP, PLAYER_LOOKS, POLL, PRIME_MINISTER_LOOK, buildRig } from './anatomy.js';
 import { cue } from './cues.js';
 import { LIDS_ASLEEP, LIDS_HIGH, setEyes } from './eyes.js';
 import { AIMED_GESTURES, DEALER_FIDGETS, ENDS_HELD, FIDGETS, GESTURES, MOODS, SMALL_GESTURES } from './gestures.js';
@@ -39,6 +39,11 @@ export function createPlayerHorse(seat, hat = seat) {
 // The `nth` dealer to take the chair, from 0.
 export function createDealerHorse(nth = 0) {
   return createHorse(DEALER_LOOKS[nth % DEALER_LOOKS.length], DEALER_HAT(), DEALER_FIDGETS);
+}
+
+// Big Yahu, bareheaded at his desk.
+export function createPrimeMinisterHorse() {
+  return createHorse(PRIME_MINISTER_LOOK, new Group(), ['adjustTie']);
 }
 
 function createHorse(look, hat, fidgets) {

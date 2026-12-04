@@ -17,7 +17,7 @@
   //   const s = table({ phase: 'PLAYING', round: 2, turn: [1, 0], dealer: [card('9'), hidden],
   //     seats: { 1: player({ hands: [hand(['10', '6'], { bet: 50 })] }) } });
   //   game.sync(s); await game.advance(2);
-  // await execute(0, 'katana', [2, 3, 5], 15) has seat 0 kill the dealer ('gun', 'katana', 'banana', 'meteor', 'microphone' or 'jerry'), and then
+  // await execute(0, 'katana', [2, 3, 5], 15) has seat 0 kill the dealer (any of the WAYS), and then
   // await playRound({ losers: [0] }) has it lose once more and go for the next one.
   // The buttons do the same from a seat picked at random, with a full table and the sound on.
   // await strip(12, 0.4) plays 12 seconds on and lays a frame from every 0.4 of them over the page.
@@ -135,7 +135,7 @@
     losing.append(button);
   }
 
-  const LABELS = { meteor: 'Summon Meteor', microphone: "Kurt Cobain's Microphone", jerry: 'Jerry Missile' };
+  const LABELS = { meteor: 'Summon Meteor', microphone: "Kurt Cobain's Microphone", jerry: 'Jerry Missile', candle: 'Candle', telAviv: 'Call Tel Aviv' };
   for (const way of WAYS) {
     addButton(LABELS[way] ?? `Execute: ${way}`, () => {
       loser = Math.floor(Math.random() * SEATS);

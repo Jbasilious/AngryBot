@@ -238,9 +238,10 @@ final class Table {
 
     /**
      * A player on a losing streak has their horse kill the dealer, between hands. It costs them the streak.
-     * A press while the last dealer is still being killed is dropped.
+     * A press while the last dealer is still being killed is dropped. How the dealer dies is theirs to pick from what
+     * the page offers; a page that names no way, or one the others don't know, leaves it to the round.
      */
-    synchronized String execute(String userId) {
+    synchronized String execute(String userId, String way) {
         int i = seatIndexOf(userId);
         if (i < 0) return "Take a seat first.";
         Seat seat = seats[i];
@@ -252,7 +253,9 @@ final class Table {
         seat.losses = 0;
         dealerBackAt = now + EXECUTION_SECONDS * 1000L;
         addLog(seat.name + " executes the dealer.");
-        sendAll(toJson(Map.of("type", "execute", "seat", i)));
+        sendAll(toJson(way.matches("[A-Za-z]{1,24}")
+                ? Map.of("type", "execute", "seat", i, "way", way)
+                : Map.of("type", "execute", "seat", i)));
         touch();
         return null;
     }

@@ -44,6 +44,44 @@ export function pierced(hide, centre, axis, radius) {
   return material;
 }
 
+// The same hide running down it and turning to `wax`, all of it once `melted.value` is 1, with nothing left of it that is lower
+// in the room than `surface.value`.
+export function melting(hide, melted, surface, wax) {
+  const material = hide.clone();
+  material.onBeforeCompile = (shader) => {
+    hide.onBeforeCompile(shader);
+    Object.assign(shader.uniforms, { melted, surface, wax: { value: wax } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `uniform float melted;
+        varying float vHeight;
+        #include <common>`)
+      .replace('#include <project_vertex>', `
+        vec4 sagged = modelMatrix * vec4(transformed, 1.0);
+        float runs = sin(position.x * 43.0 + 2.0 * sin(position.z * 29.0)) * sin(position.z * 47.0 + position.y * 5.0);
+        sagged.y -= melted * (0.04 + 0.13 * smoothstep(0.0, 0.9, runs));
+        vHeight = sagged.y;
+        vec4 mvPosition = viewMatrix * sagged;
+        gl_Position = projectionMatrix * mvPosition;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `uniform float melted;
+        uniform float surface;
+        uniform vec3 wax;
+        varying float vHeight;
+        #include <common>`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+        if (vHeight < surface) discard;`)
+      .replace('#include <roughnessmap_fragment>', `
+        float streaks = texture2D(splashMap, vec2(1.7 * (vHairAt.x + vHairAt.z), 0.5 * vHairAt.y)).r;
+        float waxy = smoothstep(0.0, 0.25, 1.3 * melted - 0.3 * streaks - 0.5 * clamp(vHeight - surface, 0.0, 1.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, wax, waxy);
+        hairLevel = mix(hairLevel, 0.5, waxy);
+        #include <roughnessmap_fragment>`)
+      .replace('#include <metalnessmap_fragment>', `roughnessFactor = mix(roughnessFactor, 0.18, waxy);
+        #include <metalnessmap_fragment>`);
+  };
+  return material;
+}
+
 function grow(shader, drenched) {
   hair.value ??= paintHair();
   splashes.value ??= paintSplashes();

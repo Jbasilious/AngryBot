@@ -113,7 +113,7 @@ export function createGame(canvas, onShown) {
     hit: (speed) => bananaHit(speed, head),
   }));
   const brawl = createBrawl(scene, { stage, table, dealerSeat, dealer, seats, cards, mess, looseThings, grabPints });
-  const execution = createExecution(scene, { stage, trapdoor: room.trapdoor, pane: room.pane, dealerSeat, dealer, seats, mess, jump });
+  const execution = createExecution(scene, { stage, trapdoor: room.trapdoor, pane: room.pane, cutRug: room.cutRug, dealerSeat, dealer, seats, mess, jump });
   let outcomes = []; // how each seat's last round went, which colours how it takes the others' luck
   const killers = new Set(); // seats whose horse has killed the dealer and not played a round since
   const fumingOver = Array(SEATS).fill(null); // the round each seat's horse last banged the table about
@@ -151,9 +151,10 @@ export function createGame(canvas, onShown) {
     return catchUp();
   }
 
-  // `seat`'s player has had the dealer killed, which the room gets to once it has shown what led up to it.
-  function execute(seat) {
-    sentence = { seat, since: latest };
+  // `seat`'s player has had the dealer killed, which the room gets to once it has shown what led up to it. `way` is the
+  // one they picked.
+  function execute(seat, way) {
+    sentence = { seat, since: latest, way };
     return catchUp();
   }
 
@@ -174,15 +175,15 @@ export function createGame(canvas, onShown) {
     playing = false;
   }
 
-  // The horse sees out whatever fit its last loss threw it into first. How the dealer is killed goes by the round, so
-  // that everyone at the table sees the same. A window that was hidden for longer than a round has missed it.
+  // The horse sees out whatever fit its last loss threw it into first. A way this page does not know falls back on the
+  // round, so that everyone at the table still sees the same. A window that was hidden for longer than a round has missed it.
   async function carryOut() {
-    const { seat, since } = sentence;
+    const { seat, since, way } = sentence;
     sentence = null;
     if (!seats[seat].horse || latest.round > since.round + 1) return;
     await seats[seat].calm;
     killers.add(seat);
-    execution.start(seat, WAYS[(since.round + seat) % WAYS.length]);
+    execution.start(seat, WAYS.includes(way) ? way : WAYS[(since.round + seat) % WAYS.length]);
   }
 
   async function play(before, state) {
@@ -554,6 +555,7 @@ export function createGame(canvas, onShown) {
     }));
     return [
       ...thrown,
+      ...execution.loose,
       ...cards.holders.map((object) => ({ object, kind: 'card' })),
       ...piles.bananas.map((object) => ({ object, kind: 'banana' })),
       ...pints.map(({ drink }) => ({ object: drink.glass, kind: 'pint', thrown: (landed) => drink.knockOver(landed, tableStands) })),

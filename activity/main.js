@@ -3,13 +3,14 @@
 // the HUD.
 
 import { close, connect, send } from './connection.js';
+import { buildExecutions, showExecutions } from './executionMenu.js';
 import { buildChips, renderControls, rollBalance, shakeBalance, showMyHand, tick } from './hud.js';
 import { forgetEarlyPress, listenForInput, sendEarlyPress } from './input.js';
 import { pinLabels, setUpLabels } from './labels.js';
 import { setUpPicking } from './picking.js';
 import { createGame } from './scene/game.js';
 import { cue } from './scene/cues.js';
-import { mySeat, mySeatIndex, owedExecution, session } from './session.js';
+import { mySeat, mySeatIndex, session } from './session.js';
 import { toggleHats } from './hatMenu.js';
 import { setUpSettings, toggleMute, toggleSettings } from './settingsMenu.js';
 import './sound.js';
@@ -36,10 +37,11 @@ new ResizeObserver(() => {
   game.reserveBottom(dock.offsetParent ? innerHeight - dock.getBoundingClientRect().top : 0);
 }).observe($('#dock'));
 
-game.everyFrame.push(rollBalance, showRecenter, showExecute, (time) => showTrip(game.numbness(mySeatIndex()), time));
+game.everyFrame.push(rollBalance, showRecenter, () => showExecutions(game, shown), (time) => showTrip(game.numbness(mySeatIndex()), time));
 setUpLabels(game, $('#room'));
 setUpPicking(game, $('#room'));
 buildChips();
+buildExecutions();
 setUpSettings();
 listenForInput({ settings: toggleSettings, mute: toggleMute, hats: toggleHats, recenter: () => game.resetView() });
 setInterval(tick, 200);
@@ -63,7 +65,7 @@ function handle(msg) {
       game.emote(msg.seat, msg.action, msg.banana);
       break;
     case 'execute':
-      game.execute(msg.seat);
+      game.execute(msg.seat, msg.way);
       break;
     case 'pickedUp':
       game.pickUp(msg.seat, msg.banana);
@@ -108,11 +110,6 @@ function showRecenter() {
   if (Boolean(game.viewMoved) === recenterShown) return;
   recenterShown = Boolean(game.viewMoved);
   $('[data-action=recenter]').hidden = !recenterShown;
-}
-
-// Offered once the room has shown the loss that earns it, and to nobody while a dealer is already being killed.
-function showExecute() {
-  $('#execute').hidden = game.executing || !owedExecution() || !owedExecution(shown);
 }
 
 // ---------------------------------------------------------------- wordless states

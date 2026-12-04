@@ -194,6 +194,27 @@ export const MICROPHONE = {
   drenched: 24,             // seconds before the horses round the table have dried off
 };
 
+// A call to Tel Aviv, and what a satellite sends down for it. Metres and seconds.
+export const TEL_AVIV = {
+  radius: 0.36,             // of the beam
+  beam: 1.25,               // how long it stays on
+  shake: 1,
+  drops: 1500,              // of blood
+  cloud: 260,               // puffs of what the dealer has been turned into
+  aftermath: 2,             // from the beam landing to the trapdoor
+};
+
+// A trapdoor under the dealer, a vat under the trapdoor, and what comes of it. Seconds.
+export const CANDLE = {
+  hangs: 0.7,               // before the dealer remembers to fall
+  melts: 2.3,               // from when it goes in to when the last of it goes under
+  reduces: 1,
+  tips: 0.65,               // the vat, before anything comes out of it
+  pours: 1.2,
+  closes: 0.6,              // the trapdoor
+  burns: 40,                // on the table, if nobody knocks it over
+};
+
 // What an execution sends flying, in seconds.
 export const RUBBLE = {
   glows: 3,                 // what comes out of a fire stays hot
@@ -302,7 +323,7 @@ export const GESTURE_SECONDS = {
   checkCards: 2.6, yawn: 2.6, crackNeck: 1.8, hatShake: 2.2, swatFly: 2.4, countBananas: 2.8, nodOff: 3.4, smoke: 9, checkWatch: 1.8,
   flipTable: 1.7, pummel: 5, beaten: 5, dustOff: 2.2, recoil: 1.8, wince: 0.5,
   flipOff: 2.6, throwBanana: 0.6, bump: 2.8,
-  gunDown: 7, stalk: 6, iai: 5, pitch: 4.2, summon: 4.6, doomed: 2.4, introduce: 2.6, micCheck: 2.1, whistle: 2.4, shotDead: 1.7, beheaded: 2.8, holed: 3.2, dropIn: 1.7,
+  gunDown: 7, stalk: 6, iai: 5, pitch: 4.2, summon: 4.6, phoneCall: 10, giveOrder: 2.5, doomed: 2.4, introduce: 2.6, micCheck: 2.1, whistle: 2.4, stamp: 1.2, dropped: 1.7, melt: 2.3, lightUp: 3, shotDead: 1.7, beheaded: 2.8, holed: 3.2, dropIn: 1.7,
 };
 
 export const INPUT = {

@@ -1,11 +1,12 @@
 // A player has lost too often in a row, and has their horse kill the dealer: with a revolver, a katana or a banana, by calling
-// a meteor down on it, by handing it a microphone that is not one, or by whistling for a skier. The room is filmed while it
-// does, except for the meteor, which everyone watches from where they are. Then the trapdoor over the dealer's chair drops
-// open, and the next dealer lands in it.
+// a meteor down on it, by handing it a microphone that is not one, by whistling for a skier, by having it made into a candle, or
+// by ringing Tel Aviv. The room is filmed while it does, except for the meteor, which everyone watches from where they are. Then
+// the trapdoor over the dealer's chair drops open, and the next dealer lands in it.
 
 import { CatmullRomCurve3, CubicInterpolant, Group, MathUtils, Vector3, ZeroSlopeEnding } from 'three';
 import { EXECUTION, GESTURE_SECONDS, METEOR, MICROPHONE } from '../tuning.js';
 import { bearing, flinch, travel, turn } from './brawl.js';
+import { createCandle } from './candle.js';
 import { cue } from './cues.js';
 import { GUN, IAI, LANDED, MIC, PITCH, SUMMON } from './gestures.js';
 import { createGore } from './gore.js';
@@ -18,6 +19,7 @@ import { createMissile } from './missile.js';
 import { createRubble } from './rubble.js';
 import { CHAIR_DEPTH, WALKWAY } from './seat.js';
 import { createSmoke } from './smoke.js';
+import { createTelAviv } from './telAviv.js';
 import { ease, tween, wait } from './tween.js';
 import {
   HOME, WORN, createBullet, createKatana, createKillerBanana, createMicrophone, createMuzzleFlash, createRevolver, createScabbard, createShockRing,
@@ -25,7 +27,7 @@ import {
 } from './weapons.js';
 import { behead, burstHead, holed, shot, woundSamples } from './wounds.js';
 
-export const WAYS = ['gun', 'katana', 'banana', 'meteor', 'microphone', 'jerry'];
+export const WAYS = ['gun', 'katana', 'banana', 'meteor', 'microphone', 'jerry', 'candle', 'telAviv'];
 
 const UP = new Vector3(0, 1, 0);
 const EYES = new Vector3(0, -0.14, 0.12); // in a horse's head's own space
@@ -39,7 +41,7 @@ const DRAWN_BY = 0.45; // metres of blade showing when it starts back into the s
 // `trapdoor` and `pane`, the window that breaks, are the room's, `dealerSeat` the dealer in its chair, and `dealer` who sits there: `condemn()` hands over
 // the horse, which nothing else in the room moves from then on, and `succeed(horse)` puts the next one in its place.
 // `jump(strength)` makes everything on the table hop.
-export function createExecution(scene, { stage, trapdoor, pane, dealerSeat, dealer, seats, mess, jump }) {
+export function createExecution(scene, { stage, trapdoor, pane, cutRug, dealerSeat, dealer, seats, mess, jump }) {
   const gore = createGore(scene);
   const smoke = createSmoke(scene);
   const mist = createSmoke(scene, '#8a1116');
@@ -65,6 +67,10 @@ export function createExecution(scene, { stage, trapdoor, pane, dealerSeat, deal
   const missile = createMissile(scene, {
     stage, dealer, seats, mess, pane, gore, rubble, smoke, mist, lens, jump, shock, soak, turnToward, through, frighten, dieOf, discard,
   });
+  const candle = createCandle(scene, { stage, dealerSeat, seats, cutRug, smoke, jump, through, turnToward, frighten, dieOf, discard, sweep });
+  const telAviv = createTelAviv(scene, {
+    stage, trapdoor, dealerSeat, seats, mess, gore, rubble, smoke, mist, lens, scorch, jump, shock, soak, speedUp, through, turnToward, frighten, dieOf, discard,
+  });
   let soakings = 0;
   let dealers = 1;
   let over = Promise.resolve();
@@ -77,7 +83,7 @@ export function createExecution(scene, { stage, trapdoor, pane, dealerSeat, deal
   blaster.scale.setScalar(2);
   scabbard.position.set(...WORN.at);
   scabbard.rotation.set(...WORN.turn);
-  stage.warmUp(new Group().add(gun, bullet, katana, scabbard, slash, banana, ...rings, meteor, glow, fireball, ...rubble.meshes, scorch, microphone, stageHole, lens, missile.props, woundSamples()));
+  stage.warmUp(new Group().add(gun, bullet, katana, scabbard, slash, banana, ...rings, meteor, glow, fireball, ...rubble.meshes, scorch, microphone, stageHole, lens, missile.props, candle.props, telAviv.props, woundSamples()));
   scene.add(...rubble.meshes, scorch, lens);
 
   // `seat`'s horse kills the dealer, one of the WAYS.
@@ -91,6 +97,8 @@ export function createExecution(scene, { stage, trapdoor, pane, dealerSeat, deal
         stage.pace = stage.brightness = 1;
         stage.firelight = 0;
         stage.endFilm(0);
+        dealerSeat.position.y = 0;
+        dealerSeat.visible = true;
         const left = dealer.condemn();
         if (left !== next) left.root.removeFromParent();
         seatDealer(next);
@@ -875,7 +883,7 @@ export function createExecution(scene, { stage, trapdoor, pane, dealerSeat, deal
     thing.traverse(({ geometry }) => geometry?.dispose());
   }
 
-  const KILLS = { gun: gunDown, katana: cutDown, banana: hurlBanana, meteor: callDown, microphone: handMicrophone, jerry: missile.kill };
+  const KILLS = { gun: gunDown, katana: cutDown, banana: hurlBanana, meteor: callDown, microphone: handMicrophone, jerry: missile.kill, candle: candle.kill, telAviv: telAviv.kill };
 
   return {
     start,
@@ -886,12 +894,18 @@ export function createExecution(scene, { stage, trapdoor, pane, dealerSeat, deal
     get underWay() {
       return underWay;
     },
+    // What it has left on the table, to be sent flying with everything else on it: see looseThings in game.js.
+    get loose() {
+      return candle.loose;
+    },
     update(time, dt, tableStands) {
       for (const horse of bodies) horse.update(time, dt);
       gore.update(dt, tableStands);
       smoke.update(dt, time);
       mist.update(dt, time);
       missile.update(dt, time);
+      candle.update(dt, time);
+      telAviv.update(dt, time);
       rubble.update(dt);
     },
   };

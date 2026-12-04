@@ -15,7 +15,7 @@ import {
 import { createSmoke, createSpliff } from './smoke.js';
 import { TAIL_HAIR, tailGeometry, torsoGeometry } from './trunk.js';
 
-export { DEALER_LOOKS, PLAYER_LOOKS } from './coats.js';
+export { DEALER_LOOKS, PLAYER_LOOKS, PRIME_MINISTER_LOOK } from './coats.js';
 export { HIP, POLL } from './skeleton.js';
 
 const HAT_SIZE = 1.2;
@@ -65,7 +65,7 @@ export function buildRig(root, look, hat) {
   const tailEnd = joint(tailMiddle, TAIL_END, TAIL_MIDDLE, tailGeometry(look, TAIL_END, TAIL_HAIR.end));
 
   const rig = {
-    hide, body, torso, neck, head, ears, hat: hatRide, tail: [tailRoot, tailMiddle, tailEnd],
+    coat: look.coat, hide, body, torso, neck, head, ears, hat: hatRide, tail: [tailRoot, tailMiddle, tailEnd],
     shoulders: [], elbows: [], knees: [], hips: [], shins: [], held: new Group(),
     eyes, spliff: createSpliff(), finger: createFinger(), powder: createPowder(), smoke: createSmoke(root), mouth: new Vector3(0, -0.53, 0.3),
   };

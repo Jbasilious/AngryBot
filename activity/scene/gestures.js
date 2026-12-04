@@ -20,7 +20,7 @@ export { MOODS };
 export { OUTBURSTS } from './gestures/outbursts.js';
 export { TANTRUM_SLAMS } from './gestures/results.js';
 export { BANANA_RELEASE } from './gestures/emotes.js';
-export { GUN, IAI, LANDED, MIC, PITCH, SUMMON, WHISTLE } from './gestures/execution.js';
+export { CALL, GUN, IAI, LANDED, MIC, PITCH, STAMP, SUMMON, WHISTLE, WICK } from './gestures/execution.js';
 export { FLIP_HEAVE, FLIP_LIFT, FLIP_STANCE, PUMMEL_BLOWS, PUMMEL_STANCE } from './gestures/brawl.js';
 
 export const GESTURES = { ...PLAYING, ...RESULTS, ...BANGING, ...ANSWERING, ...DEALING, ...FIDGETING, ...BRAWLING, ...SMOKING, ...EMOTING, ...BUMPING, ...EXECUTING };

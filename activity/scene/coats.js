@@ -63,6 +63,13 @@ export const DEALER_LOOKS = [
   },
 ];
 
+// Whoever answers in Tel Aviv: an old grey gone white, in a navy suit and a blue tie.
+export const PRIME_MINISTER_LOOK = {
+  coat: '#b9b3aa', pale: '#d2cdc5', points: '#8f8a83', mane: '#f1efea', muzzle: '#5a4c49', ears: '#6a5f5b',
+  face: [], socks: [0, 0, 0, 0], skiPants: '#16224a', boots: '#0d0d10',
+  suit: { jacket: '#141c38', lapel: '#1d2748', shirt: '#f3f1ec', tie: '#1746c4' },
+};
+
 // White down the face: from section `from` to section `to` of the head, `width` metres either side of the middle.
 const FACE_MARKINGS = {
   star: { from: 1.5, to: 2.3, width: 0.022 },

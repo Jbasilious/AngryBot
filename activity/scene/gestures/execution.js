@@ -1,9 +1,9 @@
-// A horse killing the dealer, with a revolver, a katana, a banana, a meteor, a microphone or a skier; the dealer dying of it; and the
-// next dealer dropping in. The killer stands; the dealer sits.
+// A horse killing the dealer, with a revolver, a katana, a banana, a meteor, a microphone, a skier, a vat of wax or a phone call; the
+// dealer dying of it; and the next dealer dropping in. The killer stands; the dealer sits, and so does whoever takes the call.
 
-import { GESTURE_SECONDS } from '../../tuning.js';
+import { CANDLE, GESTURE_SECONDS } from '../../tuning.js';
 import { ARMS_FLOPPED, arm, arms, bendOver, crouch } from './body.js';
-import { keys, smooth, startle, taps } from './curves.js';
+import { keys, smooth, startle, swell, taps } from './curves.js';
 import { faceDown, limp } from './moods.js';
 
 // The moments in `gunDown` when the revolver comes out from behind its back, when it is cocked, when it goes off, and
@@ -27,6 +27,18 @@ export const MIC = { rising: 0.14, chin: 0.52, cocked: 0.64, fired: 0.78 };
 
 // From when to when in `whistle` the horse whistles, and when it points at the dealer.
 export const WHISTLE = { blown: [0.2, 0.46], pointing: 0.66 };
+
+// The moment in `stamp` when the hoof comes down on the floor; and those in `lightUp` when the match is struck, when the candle
+// catches, when it has been set down on the table, and when the horse lets go of it.
+export const STAMP = 0.46;
+export const WICK = { struck: 0.12, lit: 0.34, down: 0.68, let: 0.72 };
+
+// The moments in `phoneCall` when the phone comes out from behind its back; from when to when a number is dialled; when it rings
+// in Tel Aviv, is answered, and the order is given; when the satellite is seen, and fires; when the dealer is picked out, and
+// struck; and when the phone is shut.
+export const CALL = {
+  out: 0.05, dialled: [0.13, 0.19], rings: 0.22, answered: 0.3, ordered: 0.42, orbit: 0.47, fired: 0.63, painted: 0.67, struck: 0.75, shut: 0.93,
+};
 
 // The moment in `dropIn` when the new dealer hits the chair.
 export const LANDED = 0.4;
@@ -58,6 +70,17 @@ const SHIELDING = [1.75, 0.75, 0.35, -0.2, 0.3];
 const PRESENTING = [1.15, 0.1, -0.75, 0.5, 0.4];
 const OVER_EAR = [0.5, 1.95, 0.45, 0.2, 0.9];
 const SURRENDERING = [1.2, 1.1, -0.35, 0.25, 0.4];
+
+const STRAIGHT_UP = [2.5, -0.5, -0.05, 0, -0.2];
+const SHOWING = [-0.54, 1.52, 0.73, -0.54, 0.93];
+const STRIKING = [-0.44, 1.63, 1.1, -0.11, 1.8];
+const STRUCK = [-0.44, 1.64, 0.44, 0.46, 1.15];
+const AT_WICK = [-0.07, 1.55, 1.78, -0.59, 1.06];
+const SETTING_DOWN = [0.06, 1.52, 0.04, -0.19, -0.26];
+
+const RECEIVER_UP = [0.38, 0.15, 1.6, 1.21, 0.85];
+const POISED = [0.3, 0.15, 0, 0, 0.25];
+const HOOF_RAISED = [1.55, 0.5, 0.1, 0, 0.3];
 
 const THROWN_WIDE = [1.2, 0.5, -0.8, 0.3];
 const GROPING = [1.35, 0.9, 0.3, 0.1, 0.6];
@@ -187,6 +210,59 @@ export const EXECUTING = {
     rig.tail[0].rotation.x -= 0.5 * call;
   },
 
+  // A phone from behind its back, a number dialled with the other hoof, and the phone held to its ear until somebody has seen to
+  // the dealer, at which it points for them; then a word of thanks, and the phone goes back where it came from.
+  phoneCall(rig, k) {
+    const [from, to] = CALL.dialled;
+    const reach = keys(k, [0.01, 0], [0.04, 1], [CALL.out, 1], [0.1, 0]);
+    const read = keys(k, [CALL.out, 0], [0.1, 1], [to, 1], [CALL.rings, 0]);
+    const atEar = keys(k, [to, 0], [CALL.rings, 1], [CALL.shut - 0.04, 1], [CALL.shut, 0]);
+    const away = keys(k, [CALL.shut - 0.03, 0], [0.97, 1], [0.98, 1], [1, 0]);
+    const tap = taps(k, from, from + (to - from) / 3, from + (2 * (to - from)) / 3, to);
+    const point = keys(k, [CALL.painted - 0.03, 0], [CALL.painted, 1], [CALL.struck + 0.07, 1], [CALL.struck + 0.13, 0]);
+    const waiting = keys(k, [to, 0], [CALL.rings + 0.03, 1], [0.94, 1], [1, 0]) * (1 - point);
+    const blast = startle((k - CALL.struck) / 4);
+    const thanks = swell((k - CALL.struck - 0.1) / 0.07);
+
+    arm(rig, 1, BEHIND_BACK, reach + away);
+    arm(rig, 1, AT_CHEST, read);
+    arm(rig, 1, OVER_EAR, atEar);
+    arm(rig, 0, AT_CHEST, read);
+    arm(rig, 0, [0.14, 0.1, 0, 0.12], tap * read);
+    arm(rig, 0, ON_HIP, waiting);
+    arm(rig, 0, AIMING, point);
+    rig.body.rotation.y -= 0.22 * reach + 0.22 * away - 0.14 * point;
+    rig.body.rotation.x -= 0.1 * blast;
+    rig.neck.rotation.x += 0.26 * read + 0.14 * thanks;
+    rig.head.rotation.x += 0.3 * read + 0.16 * thanks - 0.12 * blast;
+    rig.head.rotation.z -= 0.14 * atEar;
+    rig.squint = Math.max(0.3 * read, 0.5 * point);
+    for (const ear of rig.ears) ear.rotation.x -= 0.6 * Math.max(read, point);
+    rig.tail[0].rotation.x -= 0.4 * point;
+  },
+
+  // Big Yahu, at his desk: the receiver to his ear, a hoof over the button, one nod, and the hoof brought down. It begins as his
+  // phone starts to ring, so that he has picked up by the time anybody sees him.
+  giveOrder(rig, k) {
+    const at = (moment) => ((moment - CALL.rings) * GESTURE_SECONDS.phoneCall) / GESTURE_SECONDS.giveOrder;
+    const slam = at(CALL.ordered);
+    const answered = keys(k, [0, 0], [at(CALL.answered) - 0.08, 1]);
+    const nod = swell((k - slam + 0.34) / 0.14);
+    const poised = keys(k, [0, 0], [at(CALL.answered) - 0.08, 1], [slam - 0.2, 1], [slam - 0.14, 0]);
+    const raised = keys(k, [slam - 0.2, 0], [slam - 0.07, 1], [slam, 0]);
+    const jolt = startle((k - slam) / 2);
+    arm(rig, 1, RECEIVER_UP, answered);
+    arm(rig, 0, POISED, poised);
+    arm(rig, 0, HOOF_RAISED, raised);
+    rig.body.rotation.x += 0.1 * jolt - 0.08 * raised;
+    rig.neck.rotation.x += 0.2 * nod + 0.12 * jolt;
+    rig.head.rotation.x += 0.22 * nod + 0.1 * jolt;
+    rig.head.rotation.z -= 0.12 * answered;
+    rig.squint = 0.45 * answered;
+    rig.hat.rotation.x -= 0.1 * jolt;
+    for (const ear of rig.ears) ear.rotation.x -= 0.4 * answered + 0.4 * raised;
+  },
+
   // Looks up, sees what is coming, and puts its forelegs over its head, for all the good that will do.
   doomed(rig, k) {
     const up = keys(k, [0, 0], [0.2, 1]);
@@ -235,6 +311,94 @@ export const EXECUTING = {
     rig.head.rotation.x += 0.1 * lips - 0.14 * blow;
     rig.squint = 0.7 * blow + 0.35 * point;
     for (const ear of rig.ears) ear.rotation.x -= 0.7 * Math.max(blow, point);
+  },
+
+  // Stamps on the floor, like somebody who has had a trapdoor put in it.
+  stamp(rig, k) {
+    const up = keys(k, [0.06, 0], [0.32, 1], [0.37, 1], [STAMP, 0]);
+    const jolt = k < STAMP ? 0 : startle((k - STAMP) / 2.4);
+    arms(rig, ON_HIP, keys(k, [0, 0], [0.16, 1], [0.9, 1], [1, 0]));
+    crouch(rig, 0.22 * jolt, 0.08 * up + 0.1 * jolt);
+    rig.hips[1].rotation.x -= 0.95 * up;
+    rig.shins[1].rotation.x += 1.15 * up;
+    rig.body.rotation.z += 0.09 * up;
+    rig.neck.rotation.x += 0.22 * keys(k, [0, 0], [0.2, 1], [1, 1]);
+    rig.squint = 0.45 * keys(k, [0.1, 0], [0.3, 1], [1, 1]);
+    for (const ear of rig.ears) ear.rotation.x -= 0.8 * keys(k, [0, 0], [0.15, 1], [1, 1]);
+  },
+
+  // Nothing under it any more. It looks down, and up at whoever is watching, and only then goes.
+  dropped(rig, k) {
+    const goes = CANDLE.hangs / GESTURE_SECONDS.dropped;
+    const at = (seconds) => seconds / GESTURE_SECONDS.dropped;
+    const down = keys(k, [at(0.08), 0], [at(0.2), 1], [at(0.34), 1], [at(0.44), 0]);
+    const up = keys(k, [at(0.34), 0], [at(0.44), 1], [goes, 1], [goes + 0.06, 0]);
+    const falling = keys(k, [goes - 0.02, 0], [goes + 0.05, 1]);
+    const flail = Math.sin(k * 42);
+    arms(rig, [0.5, 0.5, -0.75, 0.35, 0.2], keys(k, [0, 0], [at(0.1), 1], [goes, 1], [goes + 0.05, 0]));
+    arms(rig, [2.35 + 0.15 * flail, 0.1, -0.45], falling);
+    rig.neck.rotation.x += 0.4 * down - 0.1 * up - 0.35 * falling;
+    rig.head.rotation.x += 0.45 * down + 0.1 * up;
+    rig.neck.rotation.y += 0.5 * up;
+    rig.head.rotation.y += 0.45 * up;
+    for (const i of [0, 1]) {
+      const run = Math.sin(k * 60 + (i ? Math.PI : 0));
+      rig.hips[i].rotation.x -= 0.22 * run * keys(k, [0, 0.4], [goes, 1]) + 0.3 * falling;
+      rig.shins[i].rotation.x += 0.35 * run;
+    }
+    rig.hat.position.y += 0.1 * up + 0.4 * falling;
+    for (const ear of rig.ears) ear.rotation.x += 0.7 * falling - 0.4 * up;
+  },
+
+  // Up to its chest in something very hot, with less and less to thrash about with. The last of it to go under is one hoof,
+  // which has a point to make.
+  melt(rig, k) {
+    const thrash = keys(k, [0, 1], [0.42, 1], [0.66, 0]);
+    const over = keys(k, [0.46, 0], [0.7, 1]);
+    const point = keys(k, [0.5, 0], [0.66, 1]);
+    const out = keys(k, [0.64, 0], [0.74, 1]);
+    const beat = k * 52;
+    for (const i of [0, 1]) {
+      const swing = Math.sin(beat + (i ? 2.4 : 0));
+      arm(rig, i, [1.5 + 0.75 * swing, 0.35 - 0.3 * swing, -0.35 + 0.2 * Math.cos(beat * 0.7), 0.2], thrash);
+    }
+    arm(rig, 0, [0.5, 0.2, -0.7, 0.3], over);
+    arm(rig, 1, STRAIGHT_UP, point);
+    rig.finger.visible = out > 0;
+    rig.finger.scale.set(1.4, 1.4, 1.4 * Math.max(0.01, out));
+    rig.neck.rotation.x -= (0.35 + 0.12 * Math.sin(beat * 0.9)) * thrash + 0.2 * over;
+    rig.head.rotation.x -= 0.5 * thrash + 0.35 * over;
+    rig.head.rotation.z += 0.35 * Math.sin(beat * 0.6) * thrash;
+    rig.neck.rotation.z += 0.16 * Math.sin(beat * 0.45) * thrash;
+    rig.body.rotation.y += 0.22 * Math.sin(beat * 0.4) * thrash;
+    rig.body.rotation.z += 0.1 * Math.sin(beat * 0.5) * thrash;
+    for (const ear of rig.ears) ear.rotation.x += 0.4 * Math.sin(beat) * thrash - 0.8 * over;
+  },
+
+  // A match off its own chin, held to what it has in the other hoof; and then that set down on the table, with some care.
+  lightUp(rig, k) {
+    const { struck, lit, down, let: free } = WICK;
+    const show = keys(k, [0, 1], [0.44, 1], [0.58, 0]);
+    const chin = keys(k, [0, 0.8], [struck - 0.04, 1], [struck + 0.04, 0]);
+    const up = keys(k, [struck - 0.04, 0], [struck + 0.04, 1], [struck + 0.09, 1], [lit - 0.04, 0]);
+    const touch = keys(k, [struck + 0.09, 0], [lit - 0.04, 1], [lit + 0.04, 1], [lit + 0.12, 0]);
+    const shake = Math.sin(k * 130) * keys(k, [lit + 0.05, 0], [lit + 0.09, 1], [lit + 0.18, 0]);
+    const reach = keys(k, [0.46, 0], [down - 0.03, 1], [free, 1], [0.86, 0]);
+    const proud = keys(k, [0.84, 0], [0.92, 1], [0.96, 1], [1, 0]);
+    arm(rig, 1, SHOWING, show);
+    arm(rig, 1, SETTING_DOWN, reach);
+    arm(rig, 0, STRIKING, chin);
+    arm(rig, 0, STRUCK, up);
+    arm(rig, 0, AT_WICK, touch);
+    arm(rig, 0, [0, 0, -0.2, 0, 0.5 * shake], 1);
+    arms(rig, ON_HIP, proud);
+    crouch(rig, 0.16 * reach, 0.6 * reach);
+    rig.neck.rotation.x += 0.28 * touch + 0.16 * reach;
+    rig.neck.rotation.y -= 0.1 * touch + 0.14 * reach;
+    rig.head.rotation.x += 0.12 * touch + 0.2 * reach;
+    rig.head.rotation.z += 0.1 * touch;
+    rig.squint = 0.3 * touch + 0.4 * reach;
+    for (const ear of rig.ears) ear.rotation.x += 0.5 * Math.max(touch, reach);
   },
 
   // Watches a microphone come up between its legs, and nothing else, until it has it by the chin and lifts its head for it.

@@ -341,7 +341,7 @@ function lift(out, t, seconds, low, high) {
   noise(out, t, { freq: 900, to: 1300, q: 3, peak: 0.35, attack: 0.1, decay: seconds - 0.1 });
 }
 
-function steel(out, t, strength) {
+export function steel(out, t, strength) {
   noise(out, t, { type: 'highpass', freq: 3000, peak: 0.8 * strength, attack: 0.001, decay: 0.015 });
   for (const freq of [1900, 2750, 4300]) tone(out, t, { freq: freq * vary(0.03), peak: 0.25 * strength, attack: 0.001, decay: 0.05 });
 }

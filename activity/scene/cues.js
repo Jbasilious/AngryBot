@@ -20,6 +20,10 @@
 //   meteorCall, meteorCeiling, meteorHit                   a meteor comes down on it
 //   micRise, micBump, shotgunBlast, geyser, micSink        its head is blown off from under the floor
 //   whistle, jerryComing (seconds), windowSmash, jerryHit, skiInWall      a skier goes into it
+//   stamp, hatchOpen, fallDown (seconds), splash, melting (seconds), reducing (seconds), vatTips, pouring (seconds),
+//   hatchShut, matchStrike, candleLit, jarDown             it is made into a candle
+//   phoneOut, phoneDial (seconds between keys), phoneRing, phoneAnswered, orderGiven, satelliteCharge (seconds),
+//   laserFire, laserStrike (seconds), phoneShut            a satellite is rung up to see to it
 //   headDown (strength)  a head comes down on the table
 //   trapdoorCreak, trapdoorOpen, fallIn, landIn, trapdoorShut      the next dealer arrives
 //   poof                 what is left of the last one goes up in smoke
