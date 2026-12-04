@@ -81,7 +81,6 @@ public class AngryBot extends ListenerAdapter {
         commands.put("link", () -> Affiliates.links(mostRecentEvent));
         commands.put("links", () -> Affiliates.links(mostRecentEvent));
         commands.put("blackjack", () -> BlackjackCommand.run(mostRecentEvent));
-        commands.put("horsegames", () -> HorseGamesCommand.run(mostRecentEvent));
 
         AffiliateMap.forEach((s, s2) -> commands.put(s.toLowerCase(), () -> Affiliates.singleLink(mostRecentEvent)));
 

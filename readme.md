@@ -61,10 +61,12 @@ A horse on a snowboard goes off a kicker that is far too big. Land something, or
 goes limp and takes jerries, stacks of Malört and portable toilets with it. One player, nothing to do with bananas; the
 best jump and the worst bill are kept in the browser.
 
-It is in `activity/horse-games/` and is served with blackjack, as the same Activity. Opened from Discord's App Launcher,
-the Activity first asks which game to play. `<horsegames` posts a button that goes straight to this one.
+**Switched off for now.** The Activity opens straight on blackjack, the bot has no `horsegames` command and the page
+is left out of the build. To bring it back: set `HORSE_GAMES_OPEN` in `activity/launcher.js`, add `horse-games.html` to
+the build inputs in `activity/vite.config.js`, and put the `horsegames` command back in `AngryBot.java`
+(`HorseGamesCommand`). The Activity then asks which game to play when opened from Discord's App Launcher.
 
-To try it without Discord or the game server:
+It is in `activity/horse-games/` and still runs on its own, without Discord or the game server:
 
 ```
 cd activity
