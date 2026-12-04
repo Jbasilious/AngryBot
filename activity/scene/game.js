@@ -93,7 +93,6 @@ export function createGame(canvas, onShown) {
       dealerMood = 'idle';
       dealerFreeAt = clock + GESTURE_SECONDS.dropIn;
       dazedUntil = 0;
-      lastAttacker = null;
     },
   };
 
@@ -115,10 +114,7 @@ export function createGame(canvas, onShown) {
   const brawl = createBrawl(scene, { stage, table, dealerSeat, dealer, seats, cards, mess, looseThings, grabPints });
   const execution = createExecution(scene, { stage, trapdoor: room.trapdoor, pane: room.pane, cutRug: room.cutRug, dealerSeat, dealer, seats, mess, jump });
   let outcomes = []; // how each seat's last round went, which colours how it takes the others' luck
-  const killers = new Set(); // seats whose horse has killed the dealer and not played a round since
   const fumingOver = Array(SEATS).fill(null); // the round each seat's horse last banged the table about
-  let resultsRound = null; // the last round whose results were taken
-  let lastAttacker = null; // whose next hit the dazed dealer flinches at
   let current = null;
   let turnSince = 0;
   let nextBusiness = DEALER_IDLE.soonest;
@@ -144,8 +140,8 @@ export function createGame(canvas, onShown) {
   let sentence = null; // the execution waiting to be carried out: whose, and the latest state when it was called for
 
   // Plays the room forward to `state`. States that arrive while it is busy are skipped over, so a window
-  // that was hidden for a while comes back to the present instead of replaying everything it missed. A
-  // fight holds the next state back until the table is on its feet again, and an execution until there is a dealer.
+  // that was hidden for a while comes back to the present instead of replaying everything it missed. An
+  // execution holds the next state back until there is a dealer.
   function sync(state) {
     latest = state;
     return catchUp();
@@ -182,7 +178,6 @@ export function createGame(canvas, onShown) {
     sentence = null;
     if (!seats[seat].horse || latest.round > since.round + 1) return;
     await seats[seat].calm;
-    killers.add(seat);
     execution.start(seat, WAYS.includes(way) ? way : WAYS[(since.round + seat) % WAYS.length]);
   }
 
@@ -217,7 +212,6 @@ export function createGame(canvas, onShown) {
       if (occupants[seat]) seats[seat].leave();
       if (who) seats[seat].sit(quick, player.hat);
       occupants[seat] = who;
-      killers.delete(seat);
     });
   }
 
@@ -249,8 +243,7 @@ export function createGame(canvas, onShown) {
       if (!player || player.userId !== was?.userId) return;
       const gesture = gestureOf(before, was, player, seat);
       if (gesture) seats[seat].act(gesture);
-      if (gesture === 'tap' && seat === lastAttacker && !seats[seat].away) flinchAtHit();
-      else if (player.leaving && !was.leaving) seats[seat].slurp(); // finishes its drink
+      if (player.leaving && !was.leaving) seats[seat].slurp(); // finishes its drink
       if (gesture === 'push' || gesture === 'spread') lookRound(seat, seatPoint(seat, REACH.firstCard));
       if (gesture === 'nudge') answerBet(seat, player, was);
     });
@@ -312,12 +305,6 @@ export function createGame(canvas, onShown) {
     return state.phase === 'PLAYING' && state.turn ? seatPoint(state.turn.seat, REACH.firstCard) : null;
   }
 
-  // The dazed dealer, asked for a card by the horse that floored it, flinches before it deals.
-  function flinchAtHit() {
-    lastAttacker = null;
-    if (clock < dazedUntil) dealer.act('wince');
-  }
-
   // Where everyone's eyes rest: on the hand being played, or on the dealer's cards once the dealer plays.
   function lookAround(state) {
     const dealerPlays = state.phase === 'DEALER' || state.phase === 'ROUND_OVER';
@@ -349,16 +336,11 @@ export function createGame(canvas, onShown) {
   // ---------------------------------------------------------------- the end of the round
 
   // Every horse takes its result the way a person would, in proportion, and the table answers the big ones.
-  // One that killed the last dealer and still loses goes for the next one, unless the room is playing catch-up.
   function takeResults(state) {
     const awake = (player, seat) => player?.connected && player.hands.length && seats[seat].horse;
     outcomes = state.seats.map((player, seat) => (awake(player, seat) ? outcomeOf(player) : null));
-    forgetMissedResults(state);
-    const attacker = state === latest ? attackerOf(state) : null;
     outcomes.forEach((outcome, seat) => {
-      if (seat === attacker) attack(seat, outcome);
-      else if (outcome) takeResult(state, seat, outcome);
-      if (state.seats[seat]?.hands.length) killers.delete(seat);
+      if (outcome) takeResult(state, seat, outcome);
     });
 
     const star = outcomes.indexOf('blackjack');
@@ -366,28 +348,6 @@ export function createGame(canvas, onShown) {
     const dancer = outcomes.indexOf('bigWin');
     if (dancer >= 0) lookRound(dancer, headOf(dancer));
     if (outcomes.some((outcome) => LOSSES.has(outcome))) dealer.act('sweep');
-  }
-
-  // A killer may have played the rounds this window was away for, and have no more to settle.
-  function forgetMissedResults(state) {
-    if (resultsRound !== null && state.round !== resultsRound + 1) killers.clear();
-    resultsRound = state.round;
-  }
-
-  // Of the killers that have just lost again, the one that lost most this round; the lowest seat on a tie.
-  function attackerOf(state) {
-    let attacker = null;
-    outcomes.forEach((outcome, seat) => {
-      if (!LOSSES.has(outcome) || !killers.has(seat)) return;
-      if (attacker === null || netOf(state.seats[seat]) < netOf(state.seats[attacker])) attacker = seat;
-    });
-    return attacker;
-  }
-
-  function attack(seat, outcome) {
-    cue(outcome);
-    lastAttacker = seat;
-    brawl.start(seat);
   }
 
   function outcomeOf(player) {
