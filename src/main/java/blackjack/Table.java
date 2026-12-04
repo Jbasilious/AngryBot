@@ -37,6 +37,8 @@ final class Table {
     static final int BANANA_GAP_MS = 200;  // bananas can be thrown about as fast as they can be pressed
     static final Set<String> EMOTES = Set.of("malort", "smoke", "ketamine", "flipOff", "banana");
     static final int BANANA_THROW_COST = 1;
+    static final int LOSSES_TO_EXECUTE = 3;
+    static final int EXECUTION_SECONDS = 12;  // until the next dealer is in the chair
 
     enum Phase {BETTING, PLAYING, DEALER, ROUND_OVER}
 
@@ -48,6 +50,7 @@ final class Table {
         boolean ready;
         boolean leaving;
         int hat;
+        int losses;       // rounds lost in a row since they sat down or last had the dealer killed
         long quietUntil;  // epoch millis before which another emote is ignored
         final List<Hand> hands = new ArrayList<>();
 
@@ -75,6 +78,7 @@ final class Table {
     private long deadline;            // epoch millis, 0 = no countdown running
     private Hand dealer = new Hand(0);
     private boolean dealerRevealed;
+    private long dealerBackAt;        // epoch millis before which there is nobody to deal
     private int turnSeat = -1;
     private int turnHand = -1;
     private int round;
@@ -232,6 +236,30 @@ final class Table {
         return null;
     }
 
+    /**
+     * A player on a losing streak has their horse kill the dealer, between hands. It costs them the streak.
+     * A press while the last dealer is still being killed is dropped. How the dealer dies is theirs to pick from what
+     * the page offers; a page that names no way, or one the others don't know, leaves it to the round.
+     */
+    synchronized String execute(String userId, String way) {
+        int i = seatIndexOf(userId);
+        if (i < 0) return "Take a seat first.";
+        Seat seat = seats[i];
+        if (seat.leaving) return "You're leaving this table.";
+        if (!isIdle()) return "Wait for the end of the hand.";
+        if (seat.losses < LOSSES_TO_EXECUTE) return "You haven't lost enough hands in a row.";
+        long now = System.currentTimeMillis();
+        if (now < dealerBackAt) return null;
+        seat.losses = 0;
+        dealerBackAt = now + EXECUTION_SECONDS * 1000L;
+        addLog(seat.name + " executes the dealer.");
+        sendAll(toJson(way.matches("[A-Za-z]{1,24}")
+                ? Map.of("type", "execute", "seat", i, "way", way)
+                : Map.of("type", "execute", "seat", i)));
+        touch();
+        return null;
+    }
+
     // ------------------------------------------------------------------ betting
 
     synchronized String bet(String userId, int amount) {
@@ -323,6 +351,12 @@ final class Table {
         }
         if (players.isEmpty()) {
             deadline = 0;
+            return;
+        }
+        long untilDealer = dealerBackAt - System.currentTimeMillis();
+        if (untilDealer > 0) {
+            deadline = dealerBackAt;
+            schedule(this::deal, untilDealer);
             return;
         }
         if (shoe.needsShuffle()) {
@@ -549,6 +583,7 @@ final class Table {
                 paid += h.payout;
             }
             int net = paid - staked;
+            s.losses = net < 0 ? s.losses + 1 : 0;
             if (paid > 0) {
                 bank.deposit(guildId, s.userId, paid, net);
                 s.balance += paid;
@@ -701,6 +736,7 @@ final class Table {
             m.put("ready", s.ready);
             m.put("leaving", s.leaving);
             m.put("hat", s.hat);
+            m.put("losses", s.losses);
             m.put("connected", isConnected(s.userId));
             List<Object> hands = new ArrayList<>();
             for (Hand h : s.hands) hands.add(handJson(h, true));

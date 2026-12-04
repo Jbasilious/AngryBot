@@ -78,7 +78,7 @@ async function discordLogin(cfg, on) {
 }
 
 // A hot device drops the shake and particles; picture-in-picture and grid show only my hand and balance.
-function followDiscord(sdk, { ThermalStateTypeObject: heat, LayoutModeTypeObject: layout }, on) {
+export function followDiscord(sdk, { ThermalStateTypeObject: heat, LayoutModeTypeObject: layout }, on) {
   sdk.subscribe('THERMAL_STATE_UPDATE', ({ thermal_state }) => {
     settings.overheated = thermal_state === heat.SERIOUS || thermal_state === heat.CRITICAL;
   }).catch(console.warn);

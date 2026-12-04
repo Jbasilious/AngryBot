@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Horse Games: Big Air</title>
+  <link rel="stylesheet" href="./horse-games/style.css" />
+</head>
+<body>
+  <svg width="0" height="0" style="position: absolute">
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" /></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM15 9l6 6M21 9l-6 6" /></symbol>
+    <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4H4v16h6M14 7l5 5-5 5M19 12H9" /></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" /></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" /></symbol>
+    <symbol id="syringe" viewBox="0 0 24 24"><path d="M3 21l5-5M6.5 13.5l4 4L19 9l-4-4zM17 7l3-3M18 2l4 4M10 11l1.5 1.5M12.5 8.5L14 10" /></symbol>
+    <symbol id="joint" viewBox="0 0 24 24"><path d="M3 18l13-6 1.5 3L4 20zM19 10c-1.5-1.5 1.5-2.5 0-4.5M22 11c-1.5-1.5 1.5-2.5 0-4.5" /></symbol>
+    <symbol id="malort" viewBox="0 0 24 24"><path d="M6 4h12l-2 16H8zM7 10h10" /></symbol>
+    <symbol id="twist" viewBox="0 0 24 24"><path d="M8 6h8v5H8zM8 13h8v5H8zM4 16c-2-3-2-6 0-9M1.5 8.5L4 7l1 3M20 8c2 3 2 6 0 9M22.5 15.5L20 17l-1-3" /></symbol>
+    <symbol id="roll-left" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 4v7h7" /></symbol>
+    <symbol id="roll-right" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7" /></symbol>
+  </svg>
+
+  <div id="app" data-phase="loading">
+    <canvas></canvas>
+
+    <div id="touch">
+      <div id="pad"><i class="base"><i class="knob"></i></i></div>
+      <div id="thumbs">
+        <button id="limp">Bail</button>
+        <button class="roll" data-roll="-1" aria-label="Roll left"><svg class="icon"><use href="#roll-left" /></svg></button>
+        <button class="roll" data-roll="1" aria-label="Roll right"><svg class="icon"><use href="#roll-right" /></svg></button>
+        <button id="button">Pop</button>
+      </div>
+    </div>
+
+    <div id="ride">
+      <div id="speed"><b>0</b><span>km/h</span></div>
+      <div id="height"><b>0</b><span>m up</span></div>
+      <div id="trick"></div>
+      <div id="bill"><span>Vet bill</span><b></b><small></small></div>
+      <div id="timing"><i class="sweet"></i><i class="load"></i><i class="now"></i></div>
+    </div>
+    <div id="call" role="status"></div>
+    <div id="hint"></div>
+    <button id="again" class="go" data-press="again">Again</button>
+
+    <section id="title" aria-label="Horse Games">
+      <h1><span>Horse</span> <span>Games</span></h1>
+      <p class="event">Big Air</p>
+      <div id="pick">
+        <button class="step" data-step="-1" aria-label="Previous horse"><svg class="icon"><use href="#back" /></svg></button>
+        <div><span id="number"></span><b id="name"></b></div>
+        <button class="step" data-step="1" aria-label="Next horse"><svg class="icon"><use href="#next" /></svg></button>
+      </div>
+      <button class="go" data-press="go">Ride</button>
+      <p id="best"></p>
+      <p id="worst"></p>
+      <dl id="keys">
+        <div><dt>Arrows or WASD</dt><dd>steer, then flip and spin</dd></div>
+        <div><dt>Space</dt><dd>hold and let go to pop, hold in the air to grab</dd></div>
+        <div><dt>Q and E</dt><dd>roll</dd></div>
+        <div><dt>X</dt><dd>go limp</dd></div>
+        <div><dt>1 2 3 4</dt><dd>fent, joint, Mal&ouml;rt, twist</dd></div>
+        <div><dt>Enter</dt><dd>back to the top</dd></div>
+      </dl>
+    </section>
+
+    <p id="problem" hidden>The hill could not be drawn. This needs a browser with WebGL 2 turned on.</p>
+
+    <header id="bug"><b>Horse Games</b><span></span></header>
+    <nav id="corner">
+      <div id="habits" role="group" aria-label="Horse">
+        <button data-habit="inject" aria-label="Inject fent" data-tip="Inject fent"><svg class="icon"><use href="#syringe" /></svg><kbd>1</kbd></button>
+        <button data-habit="smoke" aria-label="Smoke a J" data-tip="Smoke a J"><svg class="icon"><use href="#joint" /></svg><kbd>2</kbd></button>
+        <button data-habit="malort" aria-label="Shoot Mal&ouml;rt" data-tip="Shoot Mal&ouml;rt"><svg class="icon"><use href="#malort" /></svg><kbd>3</kbd></button>
+        <button data-habit="twist" aria-label="Twist it" data-tip="Twist it"><svg class="icon"><use href="#twist" /></svg><kbd>4</kbd></button>
+      </div>
+      <button data-press="mute" aria-label="Mute" aria-pressed="false"><svg class="icon"><use href="#sound" /></svg></button>
+      <button data-press="leave" aria-label="Back to the start"><svg class="icon"><use href="#leave" /></svg></button>
+    </nav>
+  </div>
+  <script type="module" src="./horse-games/main.js"></script>
+</body>
+</html>

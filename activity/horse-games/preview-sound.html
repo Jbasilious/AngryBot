@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Horse Games sound preview</title>
+  <style>
+    body { margin: 16px; background: #10151c; color: #dbe6f2; font: 14px system-ui, sans-serif; }
+    h2 { font-size: 15px; margin: 18px 0 6px; }
+    button { margin: 0 6px 6px 0; padding: 6px 10px; background: #1d2a38; color: inherit; border: 1px solid #3b5068; border-radius: 4px; cursor: pointer; }
+    button:hover { background: #28394c; }
+    label { display: inline-block; width: 330px; margin: 2px 12px 2px 0; }
+    label input[type=range] { width: 160px; vertical-align: middle; }
+    pre { font-size: 12px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<h2>Press anywhere first: browsers keep the sound off until a tap or key</h2>
+<label><input type="checkbox" id="muted"> muted</label>
+<h2>Scene (wind and crowd balance)</h2>
+<div id="scenes"></div>
+<h2>One-shots</h2>
+<div id="shots"></div>
+<h2>Ride (live sliders)</h2>
+<div>
+  <label>mode <select id="mode"><option>gate</option><option selected>snow</option><option>air</option><option>tumble</option><option>rest</option></select></label>
+  <div id="sliders"></div>
+</div>
+<h2>Auto demo</h2>
+<button id="demo">Run the game-like demo (about 33 s)</button>
+<button id="stop">Stop</button>
+<span id="clock"></span>
+<h2>Measure</h2>
+<button id="measureShots">Render every one-shot offline and measure it</button>
+<button id="measureRide">Render the ride layers offline and measure them</button>
+<pre id="report"></pre>
+<script type="module">
+  import { RENDER_LEAD, createSound, render, renderRide } from './sound.js';
+  import { change, settings } from '../settings.js';
+
+  const sound = createSound();
+  window.sound = sound;
+  addEventListener('pointerdown', sound.unlock);
+  addEventListener('keydown', sound.unlock);
+
+  const SHOTS = [
+    ['press'], ['dropIn'],
+    ['gate', { through: true, hit: 1 }], ['gate', { through: true, hit: 2 }], ['gate', { through: true, hit: 3 }],
+    ['gate', { through: true, hit: 4 }], ['gate', { through: false, hit: 0 }],
+    ['pop', 0.5], ['pop', 1], ['grab'], ['release'], ['rotation', 1], ['rotation', 8], ['rotation', 16],
+    ['land', 'clean'], ['land', 'stomped'], ['land', 'sketchy'], ['bail'], ['thump', 8], ['thump', 40],
+    ['crunch', 12], ['crunch', 35], ['snap'], ['squeal'], ['buck'],
+    ['knock', { kind: 'jerry', speed: 25 }], ['knock', { kind: 'ski', speed: 25 }], ['knock', { kind: 'malort', speed: 25 }], ['knock', { kind: 'toilet', speed: 25 }], ['knock', { kind: 'ball', speed: 25 }],
+    ['cheer', 0.3], ['cheer', 1], ['ohh'],
+    ['record'], ['whinny'], ['firework'],
+    ['inject'], ['smoke'], ['malort'], ['twist'],
+  ];
+  const label = ([name, detail]) => (detail === undefined ? name : `${name} ${JSON.stringify(detail)}`);
+
+  function addButton(parent, text, onPress) {
+    const button = document.createElement('button');
+    button.textContent = text;
+    button.addEventListener('click', onPress);
+    document.getElementById(parent).append(button);
+  }
+
+  for (const name of ['title', 'run', 'air']) addButton('scenes', `scene ${name}`, () => sound.scene(name));
+  for (const [name, detail] of SHOTS) addButton('shots', label([name, detail]), () => sound.play(name, detail));
+
+  const muted = document.getElementById('muted');
+  muted.checked = settings.muted;
+  muted.addEventListener('change', () => {
+    change('muted', muted.checked);
+    sound.hearMute();
+  });
+
+  const SLIDERS = {
+    speed: [0, 85, 0.5, 30], slip: [-12, 12, 0.1, 0], braking: [0, 1, 0.01, 0], tuck: [0, 1, 0.01, 0],
+    load: [0, 1, 0.01, 0], height: [0, 100, 1, 0], landsIn: [0, 8, 0.05, 8], crowd: [0, 1, 0.01, 0.5],
+  };
+  const values = {};
+  for (const [name, [low, high, step, start]] of Object.entries(SLIDERS)) {
+    const row = document.createElement('label');
+    const input = Object.assign(document.createElement('input'), { type: 'range', min: low, max: high, step, value: start });
+    const shown = document.createElement('span');
+    values[name] = start;
+    input.addEventListener('input', () => {
+      values[name] = Number(input.value);
+      shown.textContent = ` ${input.value}`;
+    });
+    shown.textContent = ` ${start}`;
+    row.append(name, ' ', input, shown);
+    document.getElementById('sliders').append(row);
+  }
+
+  let demo = null;
+  let last = performance.now();
+
+  function loop(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (demo) stepDemo(dt, now);
+    else sound.update({ ...values, mode: document.getElementById('mode').value }, dt);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  const lerp = (from, to, k) => from + (to - from) * Math.min(1, Math.max(0, k));
+
+  // The demo's timeline, in seconds: gates at 3, 5, 7 and 9; the pop at 11.5; 8 s in the air; the landing at 19.5.
+  const POP_AT = 11.5;
+  const LAND_AT = 19.5;
+  const STOP_AT = 27;
+
+  function demoFrame(t) {
+    const base = { slip: 6 * Math.sin(t * 2.3), braking: 0, tuck: t > 8 ? 0.6 : 0.1, load: 0, height: 0, landsIn: 99, crowd: Math.min(1, t / 19) };
+    if (t < 0.5) return { ...base, mode: 'gate', speed: 0, slip: 0 };
+    if (t < POP_AT) {
+      const run = lerp(9, 46, (t - 0.5) / (POP_AT - 0.5));
+      return { ...base, mode: 'snow', speed: run, load: lerp(0, 1, (t - 11) / 0.5) };
+    }
+    if (t < LAND_AT) {
+      const u = (t - POP_AT) / (LAND_AT - POP_AT);
+      const speed = u < 0.5 ? lerp(46, 35, u * 2) : lerp(35, 78, (u - 0.5) * 2);
+      return { ...base, mode: 'air', speed, slip: 0, tuck: 0, height: 80 * 4 * u * (1 - u), landsIn: LAND_AT - t };
+    }
+    if (t < STOP_AT) {
+      const k = (t - LAND_AT) / (STOP_AT - LAND_AT);
+      return { ...base, mode: 'snow', speed: lerp(50, 0, k), braking: k > 0.45 ? 0.7 : 0, slip: 3 * Math.sin(t * 3) * (1 - k), crowd: 1 };
+    }
+    return { ...base, mode: 'rest', speed: 0, slip: 0, crowd: 1 };
+  }
+
+  const EVENTS = [
+    [0, () => { sound.scene('run'); sound.play('dropIn'); }],
+    [3, () => sound.play('gate', { through: true, hit: 1 })],
+    [5, () => sound.play('gate', { through: true, hit: 2 })],
+    [7, () => sound.play('gate', { through: true, hit: 3 })],
+    [9, () => sound.play('gate', { through: true, hit: 4 })],
+    [POP_AT, () => { sound.play('pop', 1); sound.scene('air'); }],
+    [12.5, () => sound.play('grab')],
+    ...Array.from({ length: 8 }, (_, i) => [POP_AT + 0.9 * (i + 1), () => sound.play('rotation', i + 1)]),
+    [18.2, () => sound.play('release')],
+    [LAND_AT, () => { sound.scene('run'); sound.play('land', 'stomped'); sound.play('cheer', 1); }],
+    [STOP_AT + 4.5, () => sound.play('record')],
+  ];
+  const END_AT = STOP_AT + 8;
+
+  function stepDemo(dt, now) {
+    demo.t = (now - demo.startedAt) / 1000;
+    for (const [at, happen] of EVENTS) {
+      if (at > demo.before && at <= demo.t) happen();
+    }
+    demo.before = demo.t;
+    sound.update(demoFrame(demo.t), dt);
+    document.getElementById('clock').textContent = ` ${demo.t.toFixed(1)} s`;
+    if (demo.t > END_AT) demo = null;
+  }
+
+  document.getElementById('demo').addEventListener('click', () => {
+    sound.unlock();
+    demo = { t: 0, before: -1, startedAt: performance.now() };
+  });
+  document.getElementById('stop').addEventListener('click', () => {
+    demo = null;
+  });
+
+  // ---------------------------------------------------------------- measuring
+
+  const db = (x) => (x > 1e-9 ? 20 * Math.log10(x) : -Infinity).toFixed(1);
+
+  function measure(buffer, from = RENDER_LEAD, to = buffer.duration) {
+    const data = buffer.getChannelData(0);
+    const a = Math.floor(from * buffer.sampleRate);
+    const b = Math.min(data.length, Math.floor(to * buffer.sampleRate));
+    let peak = 0;
+    let sum = 0;
+    let bad = 0;
+    let lastLoud = a;
+    for (let i = a; i < b; i++) {
+      const x = data[i];
+      if (!Number.isFinite(x)) bad++;
+      peak = Math.max(peak, Math.abs(x));
+      sum += x * x;
+      if (Math.abs(x) > 0.01) lastLoud = i;
+    }
+    const active = Math.max(1, lastLoud - a);
+    let activeSum = 0;
+    for (let i = a; i < a + active; i++) activeSum += data[i] * data[i];
+    return { peak, rms: Math.sqrt(sum / Math.max(1, b - a)), activeRms: Math.sqrt(activeSum / active), seconds: active / buffer.sampleRate, bad };
+  }
+
+  const report = document.getElementById('report');
+  window.measured = {};
+
+  document.getElementById('measureShots').addEventListener('click', async () => {
+    const rows = [];
+    for (const [name, detail] of SHOTS) {
+      const m = measure(await render([[name, detail, 0]], 5));
+      rows.push({ name: label([name, detail]), peak: db(m.peak), rms: db(m.activeRms), seconds: m.seconds.toFixed(2), bad: m.bad });
+    }
+    window.measured.shots = rows;
+    report.textContent = rows.map((r) => `${r.name.padEnd(34)} peak ${r.peak.padStart(7)} dB  rms ${r.rms.padStart(7)} dB  ${r.seconds} s  bad ${r.bad}`).join('\n');
+  });
+
+  document.getElementById('measureRide').addEventListener('click', async () => {
+    const f = (mode, speed, extra = {}) => ({ mode, speed, slip: 0, braking: 0, tuck: 0, load: 0, height: 0, landsIn: 99, crowd: 0, ...extra });
+    const segments = [
+      ['gate, still', f('gate', 0)],
+      ['snow 10 m/s', f('snow', 10)],
+      ['snow 30 m/s', f('snow', 30)],
+      ['snow 50 m/s', f('snow', 50)],
+      ['snow 50 slip 8', f('snow', 50, { slip: 8 })],
+      ['snow 50 braking 1', f('snow', 50, { braking: 1 })],
+      ['air 46 m/s h40', f('air', 46, { height: 40, landsIn: 5 })],
+      ['air 78 m/s h40', f('air', 78, { height: 40, landsIn: 5 })],
+      ['air 46 crowd 1', f('air', 46, { height: 40, landsIn: 5, crowd: 1 })],
+      ['air 46 crowd 1 lands in 0.2', f('air', 46, { height: 4, landsIn: 0.2, crowd: 1 })],
+      ['tumble 40 h0.5', f('tumble', 40, { height: 0.5 })],
+      ['rest crowd 1', f('rest', 0, { crowd: 1 })],
+    ];
+    const SEGMENT = 3;
+    const frames = segments.map(([, frame], i) => [i * SEGMENT, frame]);
+    const buffer = await renderRide(frames, SEGMENT * segments.length);
+    const rows = segments.map(([name], i) => {
+      const from = RENDER_LEAD + i * SEGMENT + 1.5;
+      const m = measure(buffer, from, from + 1.5);
+      return { name, rms: db(m.rms), peak: db(m.peak), bad: m.bad };
+    });
+    window.measured.ride = rows;
+    report.textContent = rows.map((r) => `${r.name.padEnd(30)} rms ${r.rms.padStart(7)} dB  peak ${r.peak.padStart(7)} dB  bad ${r.bad}`).join('\n');
+  });
+</script>
+</body>
+</html>

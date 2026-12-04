@@ -252,6 +252,7 @@ public final class BlackjackServer {
             case "split" -> t.split(uid);
             case "hat" -> t.wearHat(uid, msg.path("hat").asInt(-1));
             case "emote" -> t.emote(uid, msg.path("action").asText(""));
+            case "execute" -> t.execute(uid, msg.path("way").asText(""));
             case "pickUp" -> t.pickUp(uid, msg.path("banana").asText(""));
             default -> null;
         };

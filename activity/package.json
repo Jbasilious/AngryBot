@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "node dev.mjs",
     "build": "vite build",
-    "play": "vite preview"
+    "play": "vite preview",
+    "horse-games": "vite --port 5190 --open /horse-games.html",
+    "test": "node --test"
   },
   "dependencies": {
     "@discord/embedded-app-sdk": "^2.5.0",

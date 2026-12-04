@@ -3,6 +3,7 @@
 // the HUD.
 
 import { close, connect, send } from './connection.js';
+import { buildExecutions, showExecutions } from './executionMenu.js';
 import { buildChips, renderControls, rollBalance, shakeBalance, showMyHand, tick } from './hud.js';
 import { forgetEarlyPress, listenForInput, sendEarlyPress } from './input.js';
 import { pinLabels, setUpLabels } from './labels.js';
@@ -36,10 +37,11 @@ new ResizeObserver(() => {
   game.reserveBottom(dock.offsetParent ? innerHeight - dock.getBoundingClientRect().top : 0);
 }).observe($('#dock'));
 
-game.everyFrame.push(rollBalance, showRecenter, (time) => showTrip(game.numbness(mySeatIndex()), time));
+game.everyFrame.push(rollBalance, showRecenter, () => showExecutions(game, shown), (time) => showTrip(game.numbness(mySeatIndex()), time));
 setUpLabels(game, $('#room'));
 setUpPicking(game, $('#room'));
 buildChips();
+buildExecutions();
 setUpSettings();
 listenForInput({ settings: toggleSettings, mute: toggleMute, hats: toggleHats, recenter: () => game.resetView() });
 setInterval(tick, 200);
@@ -53,6 +55,7 @@ function handle(msg) {
       break;
     case 'state':
       session.clockOffset = msg.now - Date.now();
+      alertOnArrival(session.state, msg);
       session.state = msg;
       if (msg.phase === 'BETTING' && mySeat()?.bet) session.lastBet = mySeat().bet;
       render();
@@ -61,6 +64,9 @@ function handle(msg) {
       break;
     case 'emote':
       game.emote(msg.seat, msg.action, msg.banana);
+      break;
+    case 'execute':
+      game.execute(msg.seat, msg.way);
       break;
     case 'pickedUp':
       game.pickUp(msg.seat, msg.banana);
@@ -86,7 +92,9 @@ function render() {
   game.sync(session.state);
 }
 
+let shown = null; // the table as the room last showed it
 function showTable(table) {
+  shown = table;
   showMyHand(table);
   pinLabels(table);
   tick();
@@ -96,6 +104,16 @@ function sitWhereAsked() {
   if (autoSeat === null || mySeat() || session.state.seats[autoSeat] !== null) return;
   send({ type: 'sit', seat: autoSeat });
   autoSeat = null;
+}
+
+const ALERT_USER = '522640710982434816';
+let alertTimer = null;
+function alertOnArrival(before, after) {
+  const seated = (state) => Boolean(state?.seats.some((player) => player?.userId === ALERT_USER));
+  if (!before || seated(before) || !seated(after)) return;
+  $('#alert').hidden = false;
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => ($('#alert').hidden = true), 3000);
 }
 
 let recenterShown = false;

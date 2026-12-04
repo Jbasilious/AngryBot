@@ -9,7 +9,7 @@ const gameServer = {
 
 export default defineConfig({
   base: './',
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: { outDir: 'dist', emptyOutDir: true, rollupOptions: { input: ['index.html'] } },
   server: {
     port: 5173,
     fs: { allow: ['..'] }, // the chip art is imported from src/main/resources/bananas

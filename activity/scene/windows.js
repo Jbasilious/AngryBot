@@ -1,9 +1,13 @@
 // Six-pane windows onto a snowy night: a moonlit village with lit cabins and snow-laden pines, snow
 // falling past the glass, frost in the corners and drifts on the glazing bars, flannel curtains tied back
-// either side, and a candle in a red votive on each sill.
+// either side, and a candle in a red votive on each sill. One of them breaks.
 
-import { AdditiveBlending, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, Vector3 } from 'three';
-import { box, lathe, rod, tint, wallPlacement } from './kit.js';
+import {
+  AdditiveBlending, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+  SphereGeometry, Vector3,
+} from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { box, lathe, projectUVs, rod, tint, wallPlacement } from './kit.js';
 import { softSpot } from './paint.js';
 import { seededRandom } from './random.js';
 
@@ -12,12 +16,14 @@ const WINDOWS = [
   { wall: 'east', along: 3.0, candle: 0.3 },
   { wall: 'south', along: -6.05, candle: 0.28 },
   { wall: 'south', along: -4.25, candle: -0.3 },
-  { wall: 'south', along: 0.1, candle: 0.33 },
+  { wall: 'south', along: 0.1, candle: 0.33, breaks: true },
 ];
 const SIZE = { width: 1.1, height: 1.5, sill: 1.1 };
 const FRAME = 0.09;
+const BREAKS = WINDOWS.find(({ breaks }) => breaks);
 const BAR = 0.035; // the glazing bars between the panes
 const ROWS = 3;
+const WOOD = 0x3a291d;
 const PIXELS_PER_METRE = 380;
 const CURTAIN = { width: 0.4, drop: 0.32, out: 0.06, tie: 0.42, check: 0.22 };
 const SNOW = [ // the far flakes, then the near ones: tiles across and up a window, and how fast they fall
@@ -25,7 +31,11 @@ const SNOW = [ // the far flakes, then the near ones: tiles across and up a wind
   { flakes: 90, size: [1.6, 3], repeat: [0.9, 1.2], fall: 0.3, z: 0.016 },
 ];
 
-// Returns update(seconds), which lets the snow fall and the candles flicker.
+// Where the one that breaks is in its wall, in the room.
+export const WINDOW = { x: BREAKS.along, bottom: SIZE.sill, top: SIZE.sill + SIZE.height, width: SIZE.width };
+
+// Returns { update, pane }: update(seconds) lets the snow fall and the candles flicker, and the pane is the glass of the
+// window that breaks; see createPane.
 export function addWindows(kit) {
   const pixels = (metres) => Math.round(metres * PIXELS_PER_METRE);
   const view = new MeshBasicMaterial({
@@ -57,22 +67,25 @@ export function addWindows(kit) {
   const materials = { view, snow, frost, flannel, flame, glow };
   WINDOWS.forEach((window, slot) => addWindow(kit.on(window.wall), wallPlacement(window.wall, window.along), slot, window, materials));
 
-  return (seconds) => {
+  const pane = createPane(BREAKS, kit.materials.wood, frost);
+
+  const update = (seconds) => {
     SNOW.forEach(({ fall }, i) => {
       snow[i].map.offset.set(Math.sin(seconds * 0.45 + i) * 0.04 + seconds * 0.012, seconds * fall);
     });
     const flicker = 0.82 + 0.1 * Math.sin(seconds * 9.1) + 0.08 * Math.sin(seconds * 23.7 + 1.3);
     glow.opacity = flicker;
   };
+  return { update, pane };
 }
 
-function addWindow(kit, matrix, slot, { candle }, { view, snow, frost, flannel, flame, glow }) {
+function addWindow(kit, matrix, slot, { candle, breaks }, { view, snow, frost, flannel, flame, glow }) {
   const { wood, iron, painted } = kit.materials;
   const { width, height, sill } = SIZE;
   const middleY = sill + height / 2;
   const top = sill + height + FRAME;
   const put = (material, geometry) => kit.add(material, geometry.applyMatrix4(matrix));
-  const frame = (geometry) => put(wood, tint(geometry, 0x3a291d));
+  const frame = (geometry) => put(wood, tint(geometry, WOOD));
 
   const outside = new PlaneGeometry(width, height).translate(0, middleY, 0.01);
   const { uv } = outside.attributes;
@@ -84,14 +97,13 @@ function addWindow(kit, matrix, slot, { candle }, { view, snow, frost, flannel, 
     for (let v = 0; v < flakes.count; v++) flakes.setXY(v, flakes.getX(v) + slot * 0.37, flakes.getY(v) + slot * 0.61);
     put(snow[i], plane);
   });
-  put(frost, new PlaneGeometry(width, height).translate(0, middleY, 0.018));
+  if (!breaks) put(frost, glass());
 
   for (const side of [-1, 1]) frame(box(FRAME, height + FRAME * 2, 0.05, side * (width + FRAME) / 2, middleY, 0.025));
   frame(box(width + FRAME * 2, FRAME, 0.05, 0, top - FRAME / 2, 0.025));
   frame(box(width + FRAME * 2 + 0.1, 0.04, 0.16, 0, sill - 0.02, 0.08));
   frame(box(width + FRAME * 2, 0.1, 0.03, 0, sill - 0.09, 0.015));
-  frame(box(BAR, height, 0.035, 0, middleY, 0.03));
-  for (let row = 1; row < ROWS; row++) frame(box(width, BAR, 0.035, 0, sill + (height * row) / ROWS, 0.03));
+  if (!breaks) glazingBars().forEach(frame);
 
   const rodY = top + 0.12;
   const rodHalf = width / 2 + FRAME + CURTAIN.width * 0.6;
@@ -109,6 +121,73 @@ function addWindow(kit, matrix, slot, { candle }, { view, snow, frost, flannel, 
   put(painted, tint(lathe([[0, 0.07], [0.03, 0.07], [0.03, 0.08], [0, 0.08]], 10).translate(x, sill, 0.08), 0xefe4cc));
   put(flame, new SphereGeometry(0.012, 8, 6).scale(1, 2.2, 1).translate(x, sill + 0.1, 0.08));
   put(glow, new PlaneGeometry(0.55, 0.55).translate(x, sill + 0.11, 0.13));
+}
+
+function glass() {
+  return new PlaneGeometry(SIZE.width, SIZE.height).translate(0, SIZE.sill + SIZE.height / 2, 0.018);
+}
+
+function glazingBars() {
+  const { width, height, sill } = SIZE;
+  const across = Array.from({ length: ROWS - 1 }, (_, row) => box(width, BAR, 0.035, 0, sill + (height * (row + 1)) / ROWS, 0.03));
+  return [box(BAR, height, 0.035, 0, sill + height / 2, 0.03), ...across];
+}
+
+// The glass and the bars of a window, in its wall's own frame: { group, middle, smash(), mend() }, `middle` being the
+// middle of it in the room. Smashed, there is nothing but teeth and stumps left round the edge of it.
+function createPane({ wall, along }, wood, frost) {
+  const group = new Group();
+  wallPlacement(wall, along).decompose(group.position, group.quaternion, group.scale);
+  group.userData.surface = wall;
+  const middle = group.localToWorld(new Vector3(0, SIZE.sill + SIZE.height / 2, 0));
+  const wooden = (bars) => new Mesh(mergeGeometries(bars.map((bar) => {
+    projectUVs(bar, wood.userData.uvTile);
+    return tint(bar, WOOD).toNonIndexed();
+  })), wood);
+  const whole = new Group().add(new Mesh(glass(), frost), wooden(glazingBars()));
+  const smashed = new Group().add(
+    new Mesh(teeth(), new MeshStandardMaterial({ color: '#dcebf6', roughness: 0.08, transparent: true, opacity: 0.45, side: DoubleSide })),
+    wooden(stumps()),
+  );
+  smashed.visible = false;
+  group.add(whole, smashed);
+  const show = (broken) => {
+    whole.visible = !broken;
+    smashed.visible = broken;
+  };
+  return { group, middle, smash: () => show(true), mend: () => show(false) };
+}
+
+// Splinters of glass, still in the putty all the way round.
+function teeth() {
+  const { width, height, sill } = SIZE;
+  const random = seededRandom(83);
+  const corners = [];
+  const along = (length, place) => {
+    for (let at = 0; at < length;) {
+      const wide = Math.min(0.05 + 0.13 * random(), length - at);
+      const long = 0.03 + 0.27 * random() ** 2.2;
+      corners.push(...place(at, 0), ...place(at + wide, 0), ...place(at + wide * (0.1 + 0.8 * random()), long));
+      at += wide;
+    }
+  };
+  for (const side of [-1, 1]) {
+    along(width, (at, inward) => [at - width / 2, sill + height / 2 + side * (height / 2 - inward), 0.03]);
+    along(height, (at, inward) => [side * (width / 2 - inward), sill + at, 0.03]);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(corners, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function stumps() {
+  const { width, height, sill } = SIZE;
+  const ends = [box(BAR, 0.19, 0.035, 0, sill + height - 0.095, 0.03), box(BAR, 0.07, 0.035, 0, sill + 0.035, 0.03)];
+  [[0.06, 0.14], [0.17, 0.09]].forEach((lengths, row) => lengths.forEach((long, n) => {
+    ends.push(box(long, BAR, 0.035, (n ? 1 : -1) * (width - long) / 2, sill + (height * (row + 1)) / ROWS, 0.03));
+  }));
+  return ends;
 }
 
 // One side's curtain hangs from the rod in folds and is gathered in at the tie-back toward the wall's

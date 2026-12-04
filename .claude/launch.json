@@ -35,6 +35,19 @@
         "5180"
       ],
       "port": 5180
+    },
+    {
+      "name": "horse-games",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "activity",
+        "vite",
+        "activity",
+        "--port",
+        "5190"
+      ],
+      "port": 5190
     }
   ]
 }
